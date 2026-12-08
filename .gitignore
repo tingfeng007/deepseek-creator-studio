@@ -1,0 +1,23 @@
+# Dependencies
+node_modules/
+
+# Test & coverage artifacts
+test-results/
+tests/artifacts/
+tests/export-current-artwork.mjs
+coverage/
+
+# Packages & logs
+artifacts/
+*.tgz
+*.log
+npm-debug.log*
+pnpm-debug.log*
+
+# Local environment & OS noise
+.env
+.env.*
+.DS_Store
+Thumbs.db
+desktop.ini
+自媒体创作平台/

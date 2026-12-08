@@ -1,0 +1,39 @@
+{
+  "name": "@dsh-local/view-ddb4f4db-af94-4322-a17f-a5fa90ae9aa6",
+  "version": "3.7.0",
+  "license": "MIT",
+  "private": true,
+  "type": "module",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/tingfeng007/deepseek-creator-studio.git"
+  },
+  "homepage": "https://github.com/tingfeng007/deepseek-creator-studio#readme",
+  "bugs": {
+    "url": "https://github.com/tingfeng007/deepseek-creator-studio/issues"
+  },
+  "description": "文枢工坊（QuillAxis）— DeepSeek Harness 自媒体与小说全链路 AI 创作工作台插件：支持微信公众号（10 套高定版式 + 14 套主题 + 草稿箱直推）、小红书图文（8 套克制表情排版 + 16 套信息图 + 本机浏览器传图存草稿）、长短篇小说与番茄草稿箱助手，以及写作/审稿双模型路由与实时测速。",
+  "keywords": ["deepseek-harness", "dsh-plugin", "xiaohongshu", "wechat", "novel-writing", "fanqie", "ai-writing", "editorial-design"],
+  "exports": {
+    ".": "./dist/v370/index.js",
+    "./client": "./dist/client.js",
+    "./locale/*.json": "./locale/*.json",
+    "./icon": "./icon.svg"
+  },
+  "files": ["dist/v370", "dist/client.js", "cordis.patch.yml", "locale/*.json", "icon.svg", "README.md", "LICENSE"],
+  "scripts": {
+    "build": "node scripts/build.mjs",
+    "pack:release": "node scripts/pack-release.mjs",
+    "preview": "node scripts/dev-preview.mjs",
+    "check": "node --test --test-isolation=none tests/studio.test.mjs tests/audit-fixes.test.mjs tests/browser-drafts.test.mjs tests/install-runtime.test.mjs tests/*v2.test.mjs tests/*v3.test.mjs tests/*v4.test.mjs tests/*v5.test.mjs tests/writing*.test.mjs tests/commercial-v34.test.mjs tests/wechat-v36.test.mjs tests/wechat-v37.test.mjs tests/studio-v38-upgrade.test.mjs",
+    "test": "npm run check"
+  },
+  "dependencies": {"@napi-rs/canvas": "1.1.0", "fflate": "0.8.3", "zod": "4.4.3"},
+  "dsh": {
+    "bundle": {"patch": "./cordis.patch.yml"},
+    "client": {
+      "platform": "web", "immediately": true,
+      "inject": ["@deepseek-ai/dsh-client-ui-layout", "@deepseek-ai/dsh-client-ui-sidebar", "@deepseek-ai/dsh-client-locale", "@deepseek-ai/dsh-client-connection"]
+    }
+  }
+}

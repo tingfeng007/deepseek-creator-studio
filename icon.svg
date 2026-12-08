@@ -1,0 +1,23 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="64" height="64" viewBox="0 0 64 64" fill="none">
+  <defs>
+    <linearGradient id="qa-bg" x1="6" y1="4" x2="58" y2="60" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#262320"/>
+      <stop offset="100%" stop-color="#141210"/>
+    </linearGradient>
+    <linearGradient id="qa-nib" x1="32" y1="10" x2="32" y2="47" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#FAF4EA"/>
+      <stop offset="100%" stop-color="#E6D8C2"/>
+    </linearGradient>
+  </defs>
+  <rect x="2" y="2" width="60" height="60" rx="15" fill="url(#qa-bg)"/>
+  <rect x="2.75" y="2.75" width="58.5" height="58.5" rx="14.25" stroke="#F4ECE0" stroke-opacity="0.16" stroke-width="1.5"/>
+  <circle cx="32" cy="32" r="21.5" stroke="#F2E8D9" stroke-opacity="0.14" stroke-width="1"/>
+  <path d="M32 8.5V12.5M32 51.5V55.5M8.5 32H12.5M51.5 32H55.5" stroke="#F2E8D9" stroke-opacity="0.22" stroke-width="1.2" stroke-linecap="round"/>
+  <path d="M32 10L45.5 31L39 46.5H25L18.5 31L32 10Z" fill="url(#qa-nib)"/>
+  <path d="M32 10V29.5" stroke="#1A1715" stroke-width="2" stroke-linecap="round"/>
+  <circle cx="32" cy="30.5" r="3.2" fill="#C93B2B"/>
+  <rect x="24.5" y="49.5" width="15" height="3.2" rx="1.6" fill="#C93B2B"/>
+  <rect x="44.5" y="9.5" width="10" height="10" rx="2.4" fill="#C93B2B"/>
+  <rect x="46.7" y="11.7" width="5.6" height="5.6" rx="1" stroke="#FAF4EA" stroke-width="1.1"/>
+  <circle cx="49.5" cy="14.5" r="1" fill="#FAF4EA"/>
+</svg>
