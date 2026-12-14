@@ -4,9 +4,9 @@
   <p><strong>面向「小红书图文 + 微信公众号深度长文 + 长短篇小说」三栖全链路创作的 DeepSeek Harness 开源工作台插件</strong></p>
   <p>
     <a href="./LICENSE"><img src="https://img.shields.io/badge/License-MIT-C93B2B.svg" alt="License: MIT" /></a>
-    <img src="https://img.shields.io/badge/DeepSeek%20Harness-v3.7.0-262320.svg" alt="DeepSeek Harness Plugin v3.7.0" />
+    <img src="https://img.shields.io/badge/DeepSeek%20Harness-v3.8.1-262320.svg" alt="DeepSeek Harness Plugin v3.8.1" />
     <img src="https://img.shields.io/badge/Node.js-%3E%3D20-339933.svg" alt="Node.js >= 20" />
-    <img src="https://img.shields.io/badge/Tests-347%20Passing-2E7D32.svg" alt="Tests: 347 Passing" />
+    <img src="https://img.shields.io/badge/Tests-362%20Passing-2E7D32.svg" alt="Tests: 362 Passing" />
   </p>
 </div>
 
@@ -17,6 +17,33 @@
 > - **灵感策略中心 & 双模型路由**：5 轴 SVG 策略雷达驾驶舱 · 多列漏斗选题看板 · 一键「补全需求」· 写作/审稿双模型独立路由与实时测速
 
 ---
+
+## 本地预览版 · 创作首页与专注写作
+
+![浅色工作台](./docs/screenshots/06-atelier.png)
+
+[深色主题](./docs/screenshots/07-atelier-dark.png) · [窄窗口](./docs/screenshots/08-atelier-narrow.png)
+
+首页可以按平台、收藏和排期筛选作品。排期按日期排序，只展示尚未发布的作品。从作品库或创作日历打开文章后，使用编辑器左上角的返回箭头可以回到原来的筛选结果或日期。选择「讨论」可先梳理思路，切换「写稿」可沿用输入内容。返回首页后，「接续讨论」可展开尚未成稿的对话。要另起话题，请从「新建作品」开始。
+
+打开作品后，点击「专注写作」可收起导航和对话，按 Esc 或点击「退出专注」恢复。选中正文使用润色、精简、扩写或去 AI 味，可在对比窗口继续编辑建议，确认后再替换。审阅期间如果原文有变动，需要重新选择。
+
+- **作品库**支持画廊、列表和瀑布流。点击书签收藏作品，打开「归档与排期」可设置文件夹、标签和日期。搜索也会匹配文件夹和标签。
+- **创作日历**可以新建选题、安排已有作品和拖动改期。日期随作品保存，移动时保留原时刻，不会自动发布。
+- **写作记忆**按平台和账号分别管理。在编辑器内可从当前正文提取文风，手动修改后勾选启用。启用后，写作对话和选区改写会把这些偏好发送给模型。可以随时关闭或删除。
+- **本机恢复**会暂存未发送的输入和参考素材，刷新后按作品恢复。新建对话会清空首页当前输入。写作记忆、收藏、文件夹、标签和未发送内容均保存在本机浏览器的本地存储中，不包含在工作区备份内。清理站点数据会丢失这些内容，共用设备请勿保存敏感信息。
+
+[编辑器](./docs/screenshots/09-studio-editor.png) · [专注写作](./docs/screenshots/10-studio-focus.png) · [作品库](./docs/screenshots/11-library.png) · [创作日历](./docs/screenshots/12-calendar.png) · [审阅改写](./docs/screenshots/13-review.png)
+
+创作首页可直接打开下列工具。编辑已有作品时，点击对话输入框旁的书本图标。按 Ctrl / Cmd + Shift + P 可搜索常用功能及已保存的笔记标题、正文、需求和话题，原来的 Ctrl / Cmd + K 仍用于聊天。
+
+- **知识库**支持粘贴文字、导入 TXT / Markdown、提取文章链接和保存提示词。资料按账号保存在本机。选择引用后可以先在参考素材里核对，发送时该片段会交给写作模型。清除本机存储或换设备前请先备份。
+- **文风诊断**可从知识库选择最多 10 篇自己的旧作，每篇至少 40 字。诊断使用本地规则提示重复、套话和需要核对的断言，不能据此判断作者身份。
+- **双模型盲测**将同一段需求分别发送给两个模型，实际使用可能产生两次费用。可点击段落组合新稿，关闭前请先保存。独立预览仅模拟返回值。
+- **数据复盘**按平台和账号查看最新累计数据，保留最近 90 条历史记录。可导出当前数据为 CSV，或把选题规划要求追加到输入框。
+- **设置 → 外观与数据**提供 JSON 和 ZIP。两者均包含笔记、账号人设、本机知识库、实盘记录、已保存小说与章节档案。ZIP 还包含笔记图片和小说封面底图，每张最多 12 MiB，解压后合计最多 256 MiB。导入前校验文件和图片，恢复时新建作品，按同平台同名匹配账号。重复导入会产生重复作品。备份不含连接凭据、平台草稿回执、未采用候选稿或任务历史。正文和资料为明文，请妥善保管。
+
+独立预览在安装开发依赖后可离线加载界面。示例作品和模型响应仅用于演示，请在 DeepSeek Harness 中保存正式作品。
 
 ## 界面一览
 
@@ -60,7 +87,7 @@
    ```bash
    npm run pack:release
    ```
-2. 将生成的 **`artifacts/creator-studio-v3.7.0-release.zip`** 分享给他人（内含 `plugin/release.json` 版本溯源信息与 `*-SHA256SUMS.txt` 校验文件）。
+2. 将生成的 **`artifacts/creator-studio-v3.8.1-release.zip`** 分享给他人（内含 `plugin/release.json` 版本溯源信息与 `*-SHA256SUMS.txt` 校验文件）。
 3. 接收方解压后只需：
    - **Windows**：双击 **`双击安装-Windows.bat`** → 彻底退出并重启 DeepSeek Harness。
    - **macOS / Linux**：在解压目录终端运行 **`bash install.sh`** → 彻底退出并重启 DeepSeek Harness。
@@ -137,7 +164,7 @@ npm install
 # 构建宿主模块 dist/v370/* 与前端单文件包 dist/client.js（同步校验 CSS 零硬编码与双语对齐）
 npm run build
 
-# 运行全量测试套件（347 项单元测试、安全边界、静态不变量与无头烟雾渲染）
+# 运行全量测试套件（362 项单元测试、安全边界、静态不变量与无头烟雾渲染）
 npm run check
 
 # 启动无宿主浏览器预览
@@ -184,7 +211,7 @@ npm run preview
 │   └── style.css               # 100% 主题令牌驱动的扁平化响应式样式表
 ├── scripts/                    # 构建器（build.mjs）、打包器（pack-release.mjs）、安装器与预览服务
 ├── locale/                     # 宿主插件清单多语言元数据（zh.json / en.json）
-├── tests/                      # 347 项自动化单测、安全与无头 UI 回归套件
+├── tests/                      # 362 项自动化单测、安全与无头 UI 回归套件
 ├── DESIGN.md                   # 文枢工坊设计系统规范
 ├── CONTRIBUTING.md             # 贡献指南与 PR 检查清单
 ├── SECURITY.md                 # 安全、隐私与计费边界声明

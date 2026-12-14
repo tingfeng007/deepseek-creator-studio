@@ -528,6 +528,11 @@ export function createMediaService(ctx, { saveAsset, getAsset, fetchImpl = fetch
       const out = await requestProviderImage({ body, aspectHint: ratioSpec.aspectHint, settings, signal, requestId });
       return save(out.bytes, { note: { id: bookId }, page: { id: 'novel-cover-art' }, kind: 'raw', mime: out.mime, width: out.width, height: out.height });
     },
+    async importImage({ note, page, bytes, kind }) {
+      const mime = detectMime(bytes);
+      const image = await decodeImage(bytes);
+      return save(bytes,{ note, page, kind, mime, width:image.width, height:image.height });
+    },
     async uploadPageMedia({ note, page, bytes }) {
       if (!Buffer.isBuffer(bytes) || !bytes.length) fail('invalid-input', '请选择有效的图片文件。');
       if (bytes.length > 12 * 1024 * 1024) fail('image-too-large', '上传的本地图片不能超过 12 MB。');

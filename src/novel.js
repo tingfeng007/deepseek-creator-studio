@@ -192,6 +192,11 @@ const novelChatTurnSchema = z.object({
 }).strict();
 const novelRequest = z.discriminatedUnion('action', [
   request('novel.list'),
+  request('novel.archive', { id: key, offset: z.number().int().min(0).max(maxChapters), revision: revision.optional() }),
+  request('novel.restore', {
+    book: bookSchema.optional(), transfer: key.optional(), offset: z.number().int().min(0).max(maxChapters),
+    rows: z.array(z.object({ chapter: chapterSchema, memory: chapterMemorySchema.optional() }).strict()).max(8),
+  }),
   request('novel.market', { platformId: novelLaunchPlatformChoice.default('auto'), refresh: z.boolean().default(false) }),
   request('novel.launch.generate', { id: key, ...novelLaunchInput, model: novelModelSchema.optional() }),
   request('novel.create', { brief: briefSchema }),
@@ -1452,6 +1457,67 @@ export class NovelWorkspace {
         }).sort((a, b) => b.updatedAt.localeCompare(a.updatedAt)),
       };
     }
+    // Archive in small RPC messages, preserving chapter IDs scoped to the book.
+    // Record IDs and the book ID belong to this installation and must be replaced.
+    if (input.action === 'novel.archive') return this.serial(async () => {
+      let source = read();
+      if (!source.volumes) source = await this.migrate(store, source);
+      if (input.revision && source.revision !== input.revision) novelFail('conflict', 'Book changed during backup.');
+      const art = source.cover?.artAssetId;
+      if (source.cover) {
+        delete source.cover.assetId;
+        delete source.cover.artAssetId;
+        source.cover.artSource = 'none';
+      }
+      const rows = source.chapters.slice(input.offset, input.offset + 8).map(ref => {
+        const chapter = store.chapters.get(ref.recordId);
+        if (!chapter || chapter.id !== ref.id) novelFail('novel-record-missing', 'Missing chapter.');
+        const memory = store.memory.get(ref.recordId);
+        return structuredClone({ chapter, ...(memory ? { memory } : {}) });
+      });
+      return { ...(input.offset === 0 ? { book: source, art } : {}), rows };
+    });
+    if (input.action === 'novel.restore') return this.serial(async () => {
+      if (input.book && input.offset === 0 && !input.transfer) {
+        const book = input.book;
+        const volumes = new Set(book.volumes.map(v => v.id));
+        if (volumes.size !== book.volumes.length || book.chapters.some(c => !volumes.has(c.volumeId))
+          || new Set(book.chapters.map(c => c.id)).size !== book.chapters.length)
+          novelFail('invalid-input', 'Invalid chapter references.');
+        if (book.cover) {
+          delete book.cover.assetId;
+          delete book.cover.artAssetId;
+          book.cover.artSource = 'none';
+        }
+        this.restoreJob = { transfer: randomUUID(), book, rows: [] };
+      } else if (!input.transfer || input.transfer !== this.restoreJob?.transfer || input.book) {
+        novelFail('conflict', 'Restore session expired.');
+      }
+      const { transfer, book, rows } = this.restoreJob;
+      if (rows.length !== input.offset || input.rows.some(({chapter},i) => book.chapters[input.offset+i]?.id !== chapter.id))
+        novelFail('invalid-input', 'Chapter order mismatch.');
+      rows.push(...input.rows);
+      clearTimeout(this.restoreTimer);
+      if (rows.length < book.chapters.length) {
+        this.restoreTimer = setTimeout(() => { this.restoreJob = null; }, 300000);
+        this.restoreTimer.unref?.();
+        return { transfer };
+      }
+      this.restoreJob = null;
+      const staged = [], chapters = [];
+      try {
+        for (const [i,{ chapter, memory }] of rows.entries()) {
+          const ref = book.chapters[i], rid = randomUUID();
+          staged.push(rid);
+          const restored = await this.writeChapter(store,chapter,ref.volumeId,book.brief.language,rid,memory);
+          chapters.push({ ...ref, ...restored, reviewStale: ref.reviewStale });
+        }
+        return await save({ ...book, chapters, id: randomUUID(), revision: 0 });
+      } catch (err) {
+        await Promise.allSettled(staged.flatMap(rid => [store.chapters.delete(rid),store.memory.delete(rid)]));
+        throw err;
+      }
+    });
     if (input.action === 'novel.create') {
       return this.serial(() => {
         const book = { id: randomUUID(), revision: 0, brief: input.brief, chapters: [] };
@@ -2043,6 +2109,8 @@ export class NovelWorkspace {
     });
   }
   async close() {
+    clearTimeout(this.restoreTimer);
+    this.restoreJob = null;
     this.closed = true;
     this.market.close?.();
     for (const work of this.active.values()) work.controller.abort();

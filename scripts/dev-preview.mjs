@@ -215,6 +215,12 @@ const SEEDED_NOVEL_IDS = [];
   SEEDED_NOVEL_IDS.push(book2.book.id);
 }
 
+// The preview uses local React. The installed plugin continues to use host React.
+const reactScripts = new Map();
+for (const name of ['react', 'react-dom']) {
+  const file = new URL('./umd/' + name + '.production.min.js', import.meta.resolve(name + '/package.json'));
+  reactScripts.set('/preview/' + name + '.js', await readFile(file));
+}
 const HTML = `<!doctype html>
 <html lang="zh">
 <head>
@@ -257,9 +263,10 @@ const HTML = `<!doctype html>
     <button id="toggle-theme">切换深/浅色</button>
     <button id="toggle-lang">中 / EN</button>
   </div>
+  <script src="/preview/react.js"></script>
+  <script src="/preview/react-dom.js"></script>
   <script type="module">
-    import React from 'https://esm.sh/react@18.3.1';
-    import { createRoot } from 'https://esm.sh/react-dom@18.3.1/client';
+    const { React, ReactDOM: { createRoot } } = window;
     ${contentFingerprint.toString()}
     ${reviewContentHash.toString()}
     const previewDesigns = ${JSON.stringify({ xiaohongshu: applyVisualStyle(null, 'obsidian-gold'), wechat: { ...applyVisualStyle(null, 'obsidian-gold'), aspectRatio: '2.35:1', wechatTheme: 'tingfeng-vermilion' } })};
@@ -679,6 +686,7 @@ const HTML = `<!doctype html>
             }
             switch (payload.action) {
               case 'state': return { ok: true, value: { notes: sampleNotes.map(summarize), accounts: sampleAccounts, runs: sampleRuns, settings } };
+              case 'notes.search': return {ok:true,value:{notes:sampleNotes.filter(n=>[n.title,n.body,n.idea,...(n.topics||[])].some(v=>v?.toLowerCase().includes(payload.query))).map(summarize)}};
               case 'read': return { ok: true, value: { note: structuredClone(sampleNotes.find(n => n.id === payload.id)) } };
               case 'run.read': return { ok: true, value: { run: structuredClone(sampleRuns.find(r => r.id === payload.id)) } };
               case 'writing.guide': return { ok: true, value: { guide: { version: '1.1.0', limits: { maxModelCalls: 7 }, recipes: ['tutorial','explainer','comparison','checklist','experience'].map(id => ({ id })), wechatCraftStandard: ${WECHAT_CRAFT_JSON} } } };
@@ -851,7 +859,12 @@ const HTML = `<!doctype html>
               case 'delete': { const i = sampleNotes.findIndex(n => n.id === payload.id); if (i >= 0) sampleNotes.splice(i, 1); return { ok: true, value: { deleted: true, id: payload.id } }; }
               case 'account.delete': { const i = sampleAccounts.findIndex(a => a.id === payload.id); if (i >= 0) sampleAccounts.splice(i, 1); for (const n of sampleNotes) if (n.accountId === payload.id) delete n.accountId; return { ok: true, value: { deleted: true, id: payload.id } }; }
               case 'run.delete': { const i = sampleRuns.findIndex(r => r.id === payload.id); if (i >= 0) sampleRuns.splice(i, 1); return { ok: true, value: { deleted: true, id: payload.id } }; }
-              case 'update': { const i = sampleNotes.findIndex(n => n.id === payload.id); sampleNotes[i] = { ...sampleNotes[i], ...payload.patch, revision: sampleNotes[i].revision + 1, updatedAt: new Date().toISOString() }; return { ok: true, value: { note: structuredClone(sampleNotes[i]) } }; }
+              case 'update': { const i = sampleNotes.findIndex(n => n.id === payload.id);
+                if (payload.patch.metrics && sampleNotes[i].metrics && !payload.patch.metricsHistory) {
+                  payload.patch.metricsHistory = [...(sampleNotes[i].metricsHistory || []),sampleNotes[i].metrics].slice(-90);
+                }
+                sampleNotes[i] = { ...sampleNotes[i], ...payload.patch, revision: sampleNotes[i].revision + 1, updatedAt: new Date().toISOString() }; return { ok: true, value: { note: structuredClone(sampleNotes[i]) } }; }
+              case 'asset.restore':
               case 'asset.upload': {
                 const i = sampleNotes.findIndex(n => n.id === payload.noteId);
                 if (i < 0) return { ok: false, error: { code: 'not-found', message: 'Not found' } };
@@ -859,7 +872,7 @@ const HTML = `<!doctype html>
                 const up = await res.json();
                 sampleNotes[i] = {
                   ...sampleNotes[i],
-                  pages: sampleNotes[i].pages.map(p => p.id === payload.pageId ? { ...p, mediaAssetId: up.id, assetId: undefined } : p),
+                  pages: sampleNotes[i].pages.map(p => p.id === payload.pageId ? (payload.action==='asset.restore' ? {...p,[payload.slot]:up.id} : { ...p, mediaAssetId: up.id, assetId: undefined }) : p),
                   revision: sampleNotes[i].revision + 1,
                   updatedAt: new Date().toISOString(),
                 };
@@ -946,7 +959,7 @@ const HTML = `<!doctype html>
                 const design = platform === 'wechat'
                   ? { template: 'black-gold-editorial-v1', style: '曜石黑金（obsidian-gold）', palette: ['#101112', '#F4EEDF', '#FFA348'], aspectRatio: '2.35:1', wechatTheme: 'obsidian-editorial' }
                   : { template: 'black-gold-editorial-v1', style: '曜石黑金（obsidian-gold）', palette: ['#101112', '#F4EEDF', '#FFA348'] };
-                const note = { id: crypto.randomUUID(), platform, revision: 1, title: payload.title || '', ...(payload.digest ? { digest: payload.digest } : {}), ...(payload.author ? { author: payload.author } : {}), idea: payload.idea || '', body: '', topics: [], pages: [], design, status: 'idea', ...(payload.accountId ? { accountId: payload.accountId } : {}), createdAt: new Date().toISOString(), updatedAt: new Date().toISOString() };
+                const note = { id: crypto.randomUUID(), platform, revision: 1, title: payload.title || '', ...(payload.accountId ? {accountId:payload.accountId} : {}), ...(payload.digest ? { digest: payload.digest } : {}), ...(payload.author ? { author: payload.author } : {}), idea: payload.idea || '', body: '', topics: [], pages: [], design, status: 'idea', ...(payload.accountId ? { accountId: payload.accountId } : {}), createdAt: new Date().toISOString(), updatedAt: new Date().toISOString() };
                 sampleNotes.unshift(note);
                 return { ok: true, value: { note: structuredClone(note) } };
               }
@@ -968,6 +981,10 @@ const HTML = `<!doctype html>
                 sampleNotes[idx] = { ...sampleNotes[idx], ...(payload.title ? { title: payload.title } : {}), body: payload.body || sampleNotes[idx].body, revision: sampleNotes[idx].revision + 1, updatedAt: new Date().toISOString() };
                 return { ok: true, value: { note: structuredClone(sampleNotes[idx]) } };
               }
+              case 'prose.sample': return {ok:true,value:{
+                title:'预览示例 · '+payload.instruction.slice(0,35),
+                body:'本地模拟结果，未调用真实模型。\\n\\n'+(payload.model.model === 'deepseek-chat' ? '从一次具体的实践写起，记录过程和意外。' : '先提出一个问题，再对照两种方法各自的取舍。')
+              }};
               case 'prose.chat': {
                 const idx = payload.noteId ? sampleNotes.findIndex(n => n.id === payload.noteId) : -1;
                 const prompt = String(payload.instruction || '').trim();
@@ -995,6 +1012,7 @@ const HTML = `<!doctype html>
                     : (payload.currentBody
                       ? payload.currentBody + '\\n\\n> 按指令新增补充：' + prompt
                       : '# ' + prompt.slice(0, 22) + '\\n\\n这是预览生成的示例正文，可在右侧继续编辑。');
+                  if (payload.applyToNote === false) return { ok: true, value: { action: payload.selection ? 'patch' : 'draft', body: nextBody } };
                   const aiTurn = { id: 'a-' + Date.now(), role: 'assistant', kind: payload.selection ? 'patch' : 'write', text: payload.selection ? '已按选中片段完成局部改写，并保留其余段落不动。' : '正文已生成并同步到右侧画布，你可以直接划词局部修改或切换排版预览。', createdAt: new Date().toISOString() };
                   if (idx >= 0) {
                     sampleNotes[idx] = { ...sampleNotes[idx], body: nextBody, revision: sampleNotes[idx].revision + 1, chatHistory: [...(sampleNotes[idx].chatHistory || []), userTurn, aiTurn], updatedAt: new Date().toISOString() };
@@ -1110,6 +1128,11 @@ async function readPreviewJson(req, maxBytes = 20 * 1024 * 1024) {
 
 const server = http.createServer(async (req, res) => {
   const url = new URL(req.url, 'http://127.0.0.1');
+  if (reactScripts.has(url.pathname)) {
+    res.writeHead(200, { 'content-type': 'application/javascript; charset=utf-8' });
+    res.end(reactScripts.get(url.pathname));
+    return;
+  }
   if (url.pathname === '/') {
     res.writeHead(200, { 'content-type': 'text/html; charset=utf-8' });
     res.end(HTML);

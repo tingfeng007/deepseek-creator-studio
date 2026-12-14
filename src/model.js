@@ -1,3 +1,5 @@
+import { collectImages, archiveBase64 } from './workspace-zip.js';
+import { atelierKey, shelfItems } from './atelier.js';
 import { EDITORIAL_TEMPLATE, NATIVE_TEMPLATE, isEditorialDesign, isHybridDesign, isFullPageDesign, isFinishedPage, hasFinishedPages, selectRenderPages, VISUAL_ROLES, VISUAL_STYLES, resolveVisualStyle, applyVisualStyle } from './visual.js';
 import { noteReviewState } from './content-fingerprint.js';
 import { canCleanRun } from './run-cleanup.js';
@@ -326,7 +328,7 @@ export function createStudioModel(call, delay = 650) {
   };
   const setEntry = (id, entry) => publish({ drafts: { ...state.drafts, [id]: entry } });
   const activeProseRequests = new Map();
-  const summary = note => ({ id: note.id, platform: note.platform, title: note.title, ...(note.digest ? { digest: note.digest } : {}), ...(note.author ? { author: note.author } : {}), ...(note.sourceUrl ? { sourceUrl: note.sourceUrl } : {}), ...(note.wechatDraft ? { wechatDraft: structuredClone(note.wechatDraft) } : {}), status: note.status, revision: note.revision, createdAt: note.createdAt, updatedAt: note.updatedAt, excerpt: (note.digest || note.idea || note.body || '').slice(0, 160), pageCount: note.pages?.length || 0, ...(note.accountId ? { accountId: note.accountId } : {}), ...(note.scheduledAt ? { scheduledAt: note.scheduledAt } : {}), ...(note.metrics && ['views', 'likes', 'saves', 'comments', 'follows', 'ctr', 'openRate', 'readThroughRate', 'shares', 'wowCount', 'highlights'].some(k => Number(note.metrics[k]) > 0) ? { metrics: structuredClone(note.metrics) } : {}), thumbnail: note.pages?.find(p => p.assetId)?.assetId });
+  const summary = note => ({ id: note.id, platform: note.platform, title: note.title, ...(note.digest ? { digest: note.digest } : {}), ...(note.author ? { author: note.author } : {}), ...(note.sourceUrl ? { sourceUrl: note.sourceUrl } : {}), ...(note.wechatDraft ? { wechatDraft: structuredClone(note.wechatDraft) } : {}), status: note.status, revision: note.revision, createdAt: note.createdAt, updatedAt: note.updatedAt, excerpt: (note.digest || note.idea || note.body || '').slice(0, 160), pageCount: note.pages?.length || 0, ...(note.accountId ? { accountId: note.accountId } : {}), ...(note.scheduledAt ? { scheduledAt: note.scheduledAt } : {}), ...(note.metrics?.recordedAt || note.metrics && ['views', 'likes', 'saves', 'comments', 'follows', 'ctr', 'openRate', 'readThroughRate', 'shares', 'wowCount', 'highlights'].some(k => Number(note.metrics[k]) > 0) ? { metrics: structuredClone(note.metrics) } : {}), thumbnail: note.pages?.find(p => p.assetId)?.assetId });
   const updateSummary = note => publish({ notes: [summary(note), ...state.notes.filter(n => n.id !== note.id)] });
   async function request(payload, { timeoutMs } = {}) {
     if (stopped) throw new Error('Studio disposed');
@@ -882,11 +884,21 @@ export function createStudioModel(call, delay = 650) {
     async setNoteSchedule(id, scheduledAt) {
       if (!id || stopped) return false;
       const cleanDate = String(scheduledAt || '').trim();
-      if (state.drafts[id]?.dirty) await save(id);
+      if (state.drafts[id]?.dirty && !await save(id)) return false;
       const rev = state.drafts[id]?.note?.revision ?? state.notes.find(n => n.id === id)?.revision;
       try {
         const { note } = await request({ action: 'update', id, ...(rev ? { revision: rev } : {}), patch: { scheduledAt: cleanDate } });
-        if (note) { acceptNote(note); return true; }
+        if (note) {
+          const entry = state.drafts[id];
+          if (entry?.dirty) {
+            if (entry.note.revision !== rev) return false;
+            const merged = {...entry.note, scheduledAt: cleanDate, revision:note.revision};
+            setEntry(id,{...entry,note:merged});
+            updateSummary(merged);
+            scheduleSave(id);
+          } else acceptNote(note);
+          return true;
+        }
       } catch (error) {
         publish({ error: info(error) });
       }
@@ -1298,7 +1310,8 @@ export function createStudioModel(call, delay = 650) {
     },
     async importNoteDraft(draft, { select = true } = {}) {
       if (!draft || stopped) return null;
-      const created = await create({ ...(draft.platform ? { platform: draft.platform } : {}), title: draft.title || '', idea: draft.idea || '', ...(draft.digest ? { digest: draft.digest } : {}), ...(draft.author ? { author: draft.author } : {}), ...(draft.accountId ? { accountId: draft.accountId } : {}) });
+      const createForImport = async data => select ? create(data) : (await request({action:'create', ...data})).note;
+      const created = await createForImport({ ...(draft.platform ? { platform: draft.platform } : {}), title: draft.title || '', idea: draft.idea || '', ...(draft.digest ? { digest: draft.digest } : {}), ...(draft.author ? { author: draft.author } : {}), ...(draft.accountId ? { accountId: draft.accountId } : {}) });
       if (!created) return null;
       const patch = {
         ...(draft.title ? { title: draft.title } : {}),
@@ -1312,6 +1325,8 @@ export function createStudioModel(call, delay = 650) {
         ...(draft.status ? { status: draft.status } : {}),
         ...(draft.design ? { design: draft.design } : {}),
         ...(draft.scheduledAt ? { scheduledAt: draft.scheduledAt } : {}),
+        ...(draft.sourceUrl ? { sourceUrl: draft.sourceUrl } : {}),
+        ...(Array.isArray(draft.metricsHistory) ? { metricsHistory: draft.metricsHistory } : {}),
         ...(draft.metrics && typeof draft.metrics === 'object' ? { metrics: draft.metrics } : {}),
         ...(Array.isArray(draft.pages) && draft.pages.length ? {
           pages: draft.pages.map(p => {
@@ -1332,30 +1347,121 @@ export function createStudioModel(call, delay = 650) {
         return null;
       }
     },
-    async exportWorkspaceData() {
+    async exportWorkspaceData(includeImages = false) {
       const fullNotes = [];
-      for (const item of state.notes) {
-        const loaded = state.drafts[item.id]?.note || await read(item.id);
-        if (loaded) fullNotes.push(loaded);
+      const { notes, accounts } = await request({ action: 'state' });
+      for (const item of notes) {
+        const local = state.drafts[item.id];
+        const loaded = local?.dirty || local?.saving ? local.note : (await request({action:'read', id:item.id})).note;
+        if (!loaded) throw new Error(item.title || item.id);
+        fullNotes.push(loaded);
       }
-      return buildWorkspaceBackup(fullNotes, state.accounts);
+      const data = buildWorkspaceBackup(fullNotes, accounts);
+      data.shelves = ['', ...accounts.map(a => a.id)].map(ref => ({
+        ref, items: shelfItems(readLocalVault(atelierKey(ref), [])),
+      })).filter(shelf => shelf.items.length);
+      if (includeImages) data.imageLinks = collectImages(fullNotes);
+      data.novels = [];
+      const { books } = await request({ action: 'novel.list' });
+      for (const { id } of books) {
+        const archive = await request({ action: 'novel.archive', id, offset: 0 });
+        while (archive.rows.length < archive.book.chapters.length) {
+          const part = await request({ action: 'novel.archive', id, offset: archive.rows.length, revision: archive.book.revision });
+          if (!part.rows.length) throw new Error('Incomplete novel archive.');
+          archive.rows.push(...part.rows);
+        }
+        if (includeImages && archive.art) data.imageLinks.push({novel:data.novels.length, slot:'artAssetId', id:archive.art});
+        delete archive.art;
+        data.novels.push(archive);
+      }
+      return data;
+    },
+    async searchText(term) {
+      const {notes} = await request({action:'notes.search',query:term});
+      return notes;
+    },
+    async compareDraft(platform, instruction, route) {
+      return request({ action: 'prose.sample', userAction: true, platform, instruction, model: route }, { timeoutMs: 430000 });
+    },
+    async recordMetrics(draft, metrics) {
+      const entry = state.drafts[draft.id];
+      if (entry?.dirty || entry?.saving) {
+        if (!await save(draft.id)) throw new Error('Save the draft first.');
+      }
+      const cached = state.drafts[draft.id]?.note;
+      const current = cached?.revision > draft.revision ? cached : draft;
+      if (JSON.stringify(current.metrics) !== JSON.stringify(draft.metrics)) throw new Error('Metrics changed. Reopen the panel.');
+      const { note } = await request({action:'update', id:draft.id, revision:current.revision, patch:{metrics}});
+      acceptNote(note);
+      return note;
+    },
+    async inspectNote(id) {
+      const entry = state.drafts[id];
+      return entry?.dirty || entry?.saving ? entry.note : (await request({ action: 'read', id })).note;
     },
     async importWorkspaceData(backup) {
-      if (!backup || stopped) return { notes: 0, accounts: 0 };
-      let addedAccounts = 0, addedNotes = 0;
-      const existingNames = new Set(state.accounts.map(a => a.name));
-      for (const acct of backup.accounts || []) {
-        if (!acct.name || existingNames.has(acct.name)) continue;
+      const result = { notes: 0, accounts: 0, books: 0, reused: 0, failures: [] };
+      if (!backup || stopped) return result;
+      const ids = new Map();
+      const available = new Map(state.accounts.map(a=>[a.id,a]));
+      for (const { ref, ...acct } of backup.accounts || []) {
         try {
-          const { account } = await request({ action: 'account.save', account: acct });
-          if (account) { publish({ accounts: [account, ...state.accounts.filter(a => a.id !== account.id)] }); existingNames.add(account.name); addedAccounts++; }
-        } catch {}
+          const matches = [...available.values()].filter(a => a.name === acct.name && (a.platform || 'xiaohongshu') === (acct.platform || 'xiaohongshu'));
+          let account = matches.length === 1 ? matches[0] : null;
+          if (account) { available.delete(account.id); result.reused++; }
+          else {
+            ({ account } = await request({ action: 'account.save', account: acct }));
+            publish({ accounts: [account, ...state.accounts] });
+            result.accounts++;
+          }
+          if (ref) ids.set(ref, account.id);
+        } catch { result.failures.push(acct.name); }
       }
-      for (const item of backup.notes || []) {
-        const created = await this.importNoteDraft(item);
-        if (created) addedNotes++;
+      for (const shelf of backup.shelves || []) {
+        try {
+          if (shelf.ref && !ids.has(shelf.ref)) throw new Error();
+          const key = atelierKey(ids.get(shelf.ref));
+          const items = shelfItems(readLocalVault(key, []));
+          const merged = new Map([...items, ...shelf.items].map(x => [JSON.stringify(x),x]));
+          localStorage.setItem(key, JSON.stringify([...merged.values()]));
+        } catch { result.failures.push('Shelf · ' + (shelf.ref || 'default')); }
       }
-      return { notes: addedNotes, accounts: addedAccounts };
+      for (const { accountRef, ...item } of backup.notes || []) {
+        if (accountRef && !ids.has(accountRef)) { result.failures.push(item.title || accountRef); continue; }
+        const created = await this.importNoteDraft({ ...item, accountId: ids.get(accountRef) }, { select: false }).catch(() => null);
+        if (!created) { result.failures.push(item.title || '—'); continue; }
+        result.notes++;
+        let next = created;
+        for (const {page,slot,image} of item.images || []) {
+          try {
+            const response = await request({action:'asset.restore', userAction:true, noteId:next.id, revision:next.revision,
+              pageId:page, slot, data:archiveBase64(image)}, {timeoutMs:60000});
+            next = response.note;
+            acceptNote(next);
+          } catch { result.failures.push(item.title + ' · ' + page + ' · ' + slot); }
+        }
+      }
+      for (const { book, rows, art } of backup.novels || []) {
+        try {
+          let transfer, restoredBook;
+          for (let offset = 0; offset < Math.max(1, rows.length); offset += 8) {
+            const response = await request({ action: 'novel.restore', offset, rows: rows.slice(offset,offset+8),
+              ...(offset ? { transfer } : { book }) }, { timeoutMs: 180000 });
+            transfer = response.transfer;
+            restoredBook = response.book;
+            if (!transfer && !response.book) throw new Error('Incomplete restore');
+          }
+          if (transfer) throw new Error('Incomplete restore');
+          result.books++;
+          if (restoredBook?.cover) {
+            try {
+              const {id,revision,cover} = restoredBook;
+              await request({id, revision, cover, ...(art ? {action:'novel.cover.uploadArt',data:archiveBase64(art)} : {action:'novel.cover.render'})}, {timeoutMs:60000});
+            } catch { result.failures.push(book.brief.title + ' · Cover'); }
+          }
+        } catch { result.failures.push(book.brief?.title || 'Novel'); }
+      }
+      return result;
     },
     async deleteRuns(ids = []) {
       const idSet = new Set(Array.isArray(ids) ? ids : []);
@@ -3662,53 +3768,63 @@ export function parseMarkdownImport(rawText, fallbackTitle = '导入笔记') {
   };
 }
 
+function portableFields(value, keys) {
+  const output = {};
+  for (const key of keys) {
+    const v = value?.[key];
+    if (['number', 'string', 'boolean'].includes(typeof v)) output[key] = v;
+    else if (Array.isArray(v)) output[key] = v.filter(item => typeof item === 'string');
+  }
+  return output;
+}
+function portableMetrics(value) {
+  return portableFields(value, ['views', 'ctr', 'likes', 'saves', 'comments', 'follows', 'openRate',
+    'readThroughRate', 'shares', 'wowCount', 'highlights', 'memo', 'recordedAt']);
+}
+
 export function buildWorkspaceBackup(notes = [], accounts = []) {
   // Intentionally excludes settings, API endpoints, credentials, and binary assets.
   return {
     format: 'creator-studio-backup',
-    version: '1.0',
+    version: '2.0',
     exportedAt: new Date().toISOString(),
     accounts: (accounts || []).map(a => ({
-      name: String(a.name || '').slice(0, 120),
-      field: String(a.field || '').slice(0, 400),
-      audience: String(a.audience || '').slice(0, 400),
-      voice: String(a.voice || '').slice(0, 1000),
-      visualStyle: String(a.visualStyle || '').slice(0, 1000),
-      ...(a.signature ? { signature: String(a.signature).slice(0, 80) } : {}),
+      ...(a.id || a.ref ? { ref: String(a.id || a.ref).slice(0, 120) } : {}),
+      ...portableFields(a, ['wechatHeaderNote', 'wechatFooterNote']),
+      ...(a.voiceDna ? { voiceDna: portableFields(a.voiceDna, ['summary','cadence','openingHabits','signaturePhrases','tabooTones','argumentStyle','sampleCount','avgSentenceLen','shortPunchRatio','promptRule','updatedAt']) } : {}),
+      name: String(a.name || '').slice(0, 300),
+      field: String(a.field || '').slice(0, 2000),
+      audience: String(a.audience || '').slice(0, 4000),
+      voice: String(a.voice || '').slice(0, 4000),
+      visualStyle: String(a.visualStyle || '').slice(0, 4000),
+      ...(a.signature ? { signature: String(a.signature).slice(0, 120) } : {}),
       ...(a.platform ? { platform: ['xiaohongshu', 'wechat', 'all'].includes(a.platform) ? a.platform : 'all' } : {}),
-      pillars: Array.isArray(a.pillars) ? a.pillars.map(p => String(p).slice(0, 120)).filter(Boolean).slice(0, 12) : [],
+      pillars: Array.isArray(a.pillars) ? a.pillars.map(p => String(p).slice(0, 1000)).slice(0, 30) : [],
     })).filter(a => a.name),
     notes: (notes || []).map(n => ({
+      ...(n.accountId || n.accountRef ? { accountRef: String(n.accountId || n.accountRef).slice(0, 120) } : {}),
+      ...(n.sourceUrl ? { sourceUrl: String(n.sourceUrl).slice(0, 2048) } : {}),
       platform: n.platform === 'wechat' ? 'wechat' : 'xiaohongshu',
-      title: String(n.title || '').slice(0, 120),
-      ...(n.digest ? { digest: String(n.digest).slice(0, 300) } : {}),
-      ...(n.author ? { author: String(n.author).slice(0, 80) } : {}),
-      titles: Array.isArray(n.titles) ? n.titles.map(t => String(t).slice(0, 120)).filter(Boolean).slice(0, 8) : [],
-      idea: String(n.idea || '').slice(0, 4000),
+      title: String(n.title || '').slice(0, 500),
+      ...(n.digest ? { digest: String(n.digest).slice(0, 600) } : {}),
+      ...(n.author ? { author: String(n.author).slice(0, 120) } : {}),
+      titles: Array.isArray(n.titles) ? n.titles.map(t => String(t).slice(0, 500)).slice(0, 20) : [],
+      idea: String(n.idea || '').slice(0, 50000),
       body: String(n.body || '').slice(0, 200000),
-      topics: Array.isArray(n.topics) ? n.topics.map(t => String(t).slice(0, 60)).filter(Boolean).slice(0, 30) : [],
+      topics: Array.isArray(n.topics) ? n.topics.map(t => String(t).slice(0, 500)).slice(0, 200) : [],
       status: ['idea', 'writing', 'ready', 'uploaded', 'published'].includes(n.status) ? n.status : 'writing',
       ...(n.scheduledAt ? { scheduledAt: String(n.scheduledAt).slice(0, 40) } : {}),
-      ...(n.metrics && typeof n.metrics === 'object' ? {
-        metrics: {
-          ...(Number.isFinite(Number(n.metrics.views)) ? { views: Math.max(0, Number(n.metrics.views)) } : {}),
-          ...(Number.isFinite(Number(n.metrics.ctr)) ? { ctr: Math.min(100, Math.max(0, Number(n.metrics.ctr))) } : {}),
-          ...(Number.isFinite(Number(n.metrics.likes)) ? { likes: Math.max(0, Number(n.metrics.likes)) } : {}),
-          ...(Number.isFinite(Number(n.metrics.saves)) ? { saves: Math.max(0, Number(n.metrics.saves)) } : {}),
-          ...(Number.isFinite(Number(n.metrics.comments)) ? { comments: Math.max(0, Number(n.metrics.comments)) } : {}),
-          ...(Number.isFinite(Number(n.metrics.follows)) ? { follows: Math.max(0, Number(n.metrics.follows)) } : {}),
-          ...(n.metrics.memo ? { memo: String(n.metrics.memo).slice(0, 2000) } : {}),
-          ...(n.metrics.recordedAt ? { recordedAt: String(n.metrics.recordedAt).slice(0, 60) } : {}),
-        },
-      } : {}),
+      ...(n.metrics ? { metrics: portableMetrics(n.metrics) } : {}),
+      ...(Array.isArray(n.metricsHistory) ? { metricsHistory: n.metricsHistory.slice(-90).map(portableMetrics) } : {}),
       design: n.design && typeof n.design === 'object' ? {
+        ...portableFields(n.design, ['fontScale', 'align', 'showDecor']),
         style: String(n.design.style || '').slice(0, 2000),
         palette: (Array.isArray(n.design.palette) ? n.design.palette : String(n.design.palette || '').split(','))
           .map(color => String(color).trim().slice(0, 100)).filter(Boolean).slice(0, 12),
         template: String(n.design.template || '').slice(0, 120),
         ...(n.design.aspectRatio ? { aspectRatio: String(n.design.aspectRatio).slice(0, 20) } : {}),
         ...(n.design.wechatFigureRatio ? { wechatFigureRatio: String(n.design.wechatFigureRatio).slice(0, 16) } : {}),
-        ...(n.design.brandMark ? { brandMark: String(n.design.brandMark).slice(0, 60) } : {}),
+        ...(n.design.brandMark ? { brandMark: String(n.design.brandMark).slice(0, 120) } : {}),
         ...(n.design.wechatTheme ? { wechatTheme: String(n.design.wechatTheme).slice(0, 60) } : {}),
         ...(n.design.textLayout ? { textLayout: String(n.design.textLayout).slice(0, 40) } : {}),
         ...(n.design.wechatFont ? { wechatFont: String(n.design.wechatFont).slice(0, 20) } : {}),
@@ -3718,6 +3834,8 @@ export function buildWorkspaceBackup(notes = [], accounts = []) {
         ...(['mixed', 'atmosphere', 'infographic'].includes(n.design.visualStrategy) ? { visualStrategy: n.design.visualStrategy } : {}),
       } : undefined,
       pages: Array.isArray(n.pages) ? n.pages.slice(0, 100).filter(p => p && typeof p === 'object').map((p, idx) => ({
+        ...(p.photoCallout ? {photoCallout:portableFields(p.photoCallout,['x','y','w','h','label'])} : {}),
+        ...portableFields(p, ['photoStyle', 'photoLabels', 'durationSec', 'cameraMove', 'narration', 'svgArt']),
         id: String(p.id || 'p' + (idx + 1)).slice(0, 100),
         heading: String(p.heading || '').slice(0, 500),
         copy: String(p.copy || '').slice(0, 20000),
@@ -3749,10 +3867,17 @@ export function parseWorkspaceBackup(rawJson) {
   let parsed;
   try { parsed = typeof rawJson === 'string' ? JSON.parse(rawJson) : rawJson; }
   catch { return { ok: false, error: 'invalid-json' }; }
-  if (!parsed || typeof parsed !== 'object' || parsed.format !== 'creator-studio-backup') {
+  if (!parsed || typeof parsed !== 'object' || parsed.format !== 'creator-studio-backup'
+      || !['1.0','2.0'].includes(parsed.version) || ![parsed.notes, parsed.accounts].every(items =>
+        Array.isArray(items) && items.every(item => item && typeof item === 'object' && !Array.isArray(item)))) {
     return { ok: false, error: 'invalid-format' };
   }
   const clean = buildWorkspaceBackup(Array.isArray(parsed.notes) ? parsed.notes : [], Array.isArray(parsed.accounts) ? parsed.accounts : []);
+  clean.novels = Array.isArray(parsed.novels) ? parsed.novels.map(n=>({book:n?.book, rows:n?.rows})) : (parsed.novels ?? []);
+  if (!Array.isArray(clean.novels) || clean.novels.some(n => !Array.isArray(n?.book?.chapters)
+    || !Array.isArray(n.rows) || n.book.chapters.length !== n.rows.length)) return {ok:false,error:'invalid-novel'};
+  if (Array.isArray(parsed.shelves)) clean.shelves = parsed.shelves.filter(x => typeof x?.ref === 'string')
+    .map(x => ({ref:x.ref, items:shelfItems(x.items)}));
   return { ok: true, backup: clean };
 }
 

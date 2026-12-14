@@ -109,6 +109,7 @@ export const fieldsSchema = z.object({
   wechatDraft: wechatDraftSchema.optional(),
   scheduledAt: text(40).optional(),
   metrics: metricsSchema.optional(),
+  metricsHistory: z.array(metricsSchema).max(90).optional(),
   chatHistory: z.array(chatTurnSchema).max(60).optional(),
 }).strict();
 export const noteSchema = fieldsSchema.extend({
@@ -234,6 +235,7 @@ export const domainSpec = {
 const request = (action, shape = {}) => z.object({ action: z.literal(action), ...shape }).strict();
 const pagination = { offset: z.number().int().min(0).default(0), limit: z.number().int().min(1).max(200).default(100) };
 export const requestSchema = z.discriminatedUnion('action', [
+  request('notes.search',{query:text(160).min(1)}),
   request('list', pagination), request('read', { id: idSchema }),
   request('create', { platform: z.enum(PLATFORMS).optional(), title: text(500).optional(), idea: text(50000).optional(), digest: text(600).optional(), author: text(120).optional(), accountId: idSchema.optional(), design: designSchema.optional() }),
   request('duplicate', { id: idSchema, targetPlatform: z.enum(PLATFORMS).optional(), keepMedia: z.boolean().optional() }),
@@ -260,12 +262,18 @@ export const requestSchema = z.discriminatedUnion('action', [
   request('run.start', { stage: z.enum(STAGES), noteId: idSchema.optional(), accountId: idSchema.optional(), ...runInputSchema.omit({ snapshot: true }).shape }),
   request('run.read', { id: idSchema }), request('run.cancel', { id: idSchema }), request('run.delete', { id: idSchema, discardOutput: z.boolean().optional() }), request('run.adopt', { id: idSchema, revision: revisionSchema.optional() }),
   request('images.confirm', { id: idSchema }), request('versions.list', { noteId: idSchema, ...pagination }), request('versions.restore', { id: idSchema, revision: revisionSchema }),
+  request('asset.restore', { noteId: idSchema, revision: revisionSchema, pageId: text(100).min(1),
+    slot: z.enum(['assetId','rawAssetId','mediaAssetId','mediaAssetIdB']), data: z.string().min(1).max(16777216) }),
   request('asset.upload', { noteId: idSchema, pageId: text(100).min(1), data: z.string().min(1).max(18000000), slot: z.enum(['primary', 'secondary']).optional() }),
   request('asset.remove', { noteId: idSchema, pageId: text(100).min(1), slot: z.enum(['primary', 'secondary']).optional() }),
   request('account.extractVoiceDna', { accountId: idSchema.optional(), samples: z.array(text(15000)).min(1).max(10), mode: z.enum(['local', 'ai']).optional(), model: z.object({ provider: text(300).min(1), model: text(300).min(1) }).strict().optional() }),
   request('vision.parseMetrics', { platform: z.enum(PLATFORMS).optional(), imageData: z.string().max(18000000).optional(), rawText: text(20000).optional(), model: z.object({ provider: text(300).min(1), model: text(300).min(1) }).strict().optional() }),
   request('vision.critiqueCover', { noteId: idSchema, styleId: text(80).optional(), titleOverride: text(120).optional(), useAi: z.boolean().optional(), model: z.object({ provider: text(300).min(1), model: text(300).min(1) }).strict().optional() }),
   request('vision.captionSlide', { noteId: idSchema, pageId: text(100).min(1), hint: text(1000).optional(), model: z.object({ provider: text(300).min(1), model: text(300).min(1) }).strict().optional() }),
+  request('prose.sample', {
+    platform: z.enum(PLATFORMS), instruction: text(10000).min(1),
+    model: z.object({ provider: text(300).min(1), model: text(300).min(1) }).strict(),
+  }),
   request('prose.chat', {
     noteId: idSchema.optional(),
     platform: z.enum(PLATFORMS).optional(),
@@ -315,7 +323,7 @@ const interruptedWriting = writing => writing ? { writing: { ...writing, state: 
 export function summarize(note) {
   const thumbnail = note.pages.find(page => page.assetId)?.assetId;
   const hasMetrics = !!(note.metrics && ['views', 'likes', 'saves', 'comments', 'follows', 'ctr', 'openRate', 'readThroughRate', 'shares', 'wowCount', 'highlights'].some(k => Number(note.metrics[k]) > 0));
-  return { id: note.id, platform: note.platform, title: note.title, status: note.status, revision: note.revision, createdAt: note.createdAt, updatedAt: note.updatedAt, excerpt: (note.digest || note.idea).slice(0, 160), ...(note.digest ? { digest: note.digest.slice(0, 160) } : {}), ...(note.author ? { author: note.author } : {}), ...(note.sourceUrl ? { sourceUrl: note.sourceUrl } : {}), ...(note.wechatDraft ? { wechatDraft: clone(note.wechatDraft) } : {}), pageCount: note.pages.length, ...(note.accountId ? { accountId: note.accountId } : {}), ...(note.scheduledAt ? { scheduledAt: note.scheduledAt } : {}), ...(hasMetrics ? { metrics: clone(note.metrics) } : {}), ...(thumbnail ? { thumbnail, thumbnailAssetId: thumbnail } : {}) };
+  return { id: note.id, platform: note.platform, title: note.title, status: note.status, revision: note.revision, createdAt: note.createdAt, updatedAt: note.updatedAt, excerpt: (note.digest || note.idea).slice(0, 160), ...(note.digest ? { digest: note.digest.slice(0, 160) } : {}), ...(note.author ? { author: note.author } : {}), ...(note.sourceUrl ? { sourceUrl: note.sourceUrl } : {}), ...(note.wechatDraft ? { wechatDraft: clone(note.wechatDraft) } : {}), pageCount: note.pages.length, ...(note.accountId ? { accountId: note.accountId } : {}), ...(note.scheduledAt ? { scheduledAt: note.scheduledAt } : {}), ...(hasMetrics || note.metrics?.recordedAt ? { metrics: clone(note.metrics) } : {}), ...(thumbnail ? { thumbnail, thumbnailAssetId: thumbnail } : {}) };
 }
 export function resolveResumeStep(run) {
   if (!run || !['full', 'draft', 'revise'].includes(run.stage)) return null;
@@ -481,6 +489,10 @@ export class StudioService {
   }
   async writeNote(current, patch, label) {
     const note = this.checkNote({ ...current, ...patch, revision: current.revision + 1, updatedAt: now() });
+    if (patch.metrics && current.metrics && !patch.metricsHistory && label !== 'Before restore'
+        && inputHash(patch.metrics) !== inputHash(current.metrics)) {
+      note.metricsHistory = [...(current.metricsHistory || []), current.metrics].slice(-90);
+    }
     if (patch.review) {
       // Older clients may send the saved review unchanged alongside ordinary edits.
       const sameReview = current.review && patch.review.summary === current.review.summary
@@ -1080,6 +1092,45 @@ export class StudioService {
     if (request.action === 'prose.status') {
       return { status: this.proseStatus.get(request.requestId) || null };
     }
+    if (request.action === 'asset.restore') {
+      if (caller !== 'ui' || !userAction) fail('user-action-required', 'Restore images in the studio.');
+      if (!this.media?.importImage) fail('not-configured', 'Image service unavailable.');
+      const current = this.require('notes',request.noteId);
+      this.checkRevision(current,request.revision);
+      const page = current.pages.find(p => p.id === request.pageId);
+      if (!page || page[request.slot]) fail('conflict','Invalid or occupied image slot.');
+      const kind = request.slot === 'assetId' ? 'composed' : request.slot === 'rawAssetId' ? 'raw' : 'upload';
+      const asset = await this.media.importImage({note:current,page,kind,bytes:Buffer.from(request.data,'base64')});
+      try {
+        return await this.serial(async () => {
+          const latest = this.require('notes',request.noteId);
+          this.checkRevision(latest,request.revision);
+          const pages = latest.pages.map(p=>p.id===page.id ? {...p,[request.slot]:asset.id} : p);
+          const note = this.checkNote({...latest,pages,revision:latest.revision+1,updatedAt:now()});
+          await this.table('notes').put(note.id,note);
+          return {note};
+        });
+      } catch (error) {
+        await this.removeRecord('assets',asset.id);
+        throw error;
+      }
+    }
+    if (request.action === 'prose.sample') {
+      if (caller !== 'ui' || !userAction) fail('user-action-required', 'Start comparisons in the studio.');
+      if (this.closed || !this.ai?.proseChat) fail('not-configured', 'AI prose service is unavailable.');
+      if (request.model.provider.startsWith(SUB_PROVIDER_PREFIX) && !/^[A-Za-z0-9][A-Za-z0-9._:@/+-]{0,199}$/.test(request.model.model)) fail('invalid-input', 'Invalid model.');
+      const operation = this.ai.proseChat({
+        platform: request.platform, instruction: request.instruction, mode: 'write',
+        settings: this.settings(), modelOverride: request.model,
+        signal: AbortSignal.any([signal, this.connectionAbort.signal].filter(Boolean)),
+      });
+      this.connectionJobs.add(operation);
+      try {
+        const { title, body, truncated } = await operation;
+        if (!body?.trim()) fail('invalid-output', 'No text returned.');
+        return { title, body, truncated };
+      } finally { this.connectionJobs.delete(operation); }
+    }
     if (request.action === 'prose.chat') {
       if (this.closed) fail('closed', 'The creation studio is closed.');
       if (!this.ai?.proseChat) fail('not-configured', 'AI prose service is unavailable.');
@@ -1307,6 +1358,19 @@ export class StudioService {
   }
   async perform(request, { caller = 'tool', userAction = false } = {}) {
     switch (request.action) {
+      case 'notes.search': {
+        if (caller !== 'ui') fail('forbidden','Search from the studio.');
+        const q = request.query.trim().toLowerCase();
+        const notes = [];
+        for (const [,note] of this.table('notes').entries()) {
+          const value = [note.title,note.body,note.idea,...note.topics].find(s=>s?.toLowerCase().includes(q));
+          if (!value) continue;
+          const offset = Math.max(0,value.toLowerCase().indexOf(q)-25);
+          notes.push({id:note.id,platform:note.platform,title:note.title,updatedAt:note.updatedAt,
+            excerpt:value===note.title ? note.body.slice(0,90) : value.slice(offset,offset+90)});
+        }
+        return {notes:notes.sort((a,b)=>b.updatedAt.localeCompare(a.updatedAt)).slice(0,60)};
+      }
       case 'list': {
         const notes = sorted(Array.from(this.table('notes').entries(), ([, note]) => summarize(note)));
         const end = request.offset + request.limit;
