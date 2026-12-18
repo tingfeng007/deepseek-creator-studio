@@ -219,7 +219,7 @@ const root = fileURLToPath(new URL('../', import.meta.url));
 const read = path => readFile(resolve(root, path), 'utf8');
 const manifest = JSON.parse(await read('package.json'));
 const patch = JSON.parse(await read('cordis.patch.yml'));
-if (manifest.name !== '@dsh-local/view-ddb4f4db-af94-4322-a17f-a5fa90ae9aa6' || manifest.version !== '3.8.1' || manifest.dsh.bundle.patch !== './cordis.patch.yml') throw new Error('Invalid manifest');
+if (manifest.name !== '@dsh-local/view-ddb4f4db-af94-4322-a17f-a5fa90ae9aa6' || manifest.version !== '3.30.0' || manifest.dsh.bundle.patch !== './cordis.patch.yml') throw new Error('Invalid manifest');
 if (!Array.isArray(patch) || patch.some(op => Object.keys(op).join() !== 'insert' || !Array.isArray(op.insert))) throw new Error('Only plain insert arrays are permitted');
 for (const entry of patch.flatMap(op => op.insert)) {
   if (!entry.id.startsWith(manifest.name + ':') || entry.name !== manifest.name) throw new Error('Invalid plugin entry identity');
@@ -240,7 +240,7 @@ for (const key of zhKeys) {
   const phEn = [...String(dictionaries.en[key]).matchAll(/\{(\w+)\}/g)].map(m => m[1]).sort().join(',');
   if (phZh !== phEn) throw new Error(`Locale placeholder mismatch for "${key}": zh={${phZh}} vs en={${phEn}}`);
 }
-const desk = await read('src/studio-desk.js') + '\n' + await read('src/organizer.js');
+const desk = await read('src/cover-layout.js') + '\n' + await read('src/backup-client.js') + '\n' + await read('src/book-batch.js') + '\n' + await read('src/book-memory.js') + '\n' + await read('src/plan-client.js') + '\n' + await read('src/books-client.js') + '\n' + await read('src/studio-desk.js') + '\n' + await read('src/organizer.js');
 const rawClientSrc = await read('src/client.js');
 const novelClient = await read('src/novel-client.js');
 const novelLaunchClient = await read('src/novel-launch-client.js');
@@ -271,7 +271,7 @@ const codecLicense = await readFile(new URL('LICENSE', codecRoot), 'utf8');
 const codecCode = await readFile(new URL('umd/index.js', codecRoot), 'utf8');
 const zipTools = '/*! ' + codecLicense + ' */\nconst workspaceCodec = (() => {const module={exports:{}}, exports=module.exports;\n'
   + codecCode + '\nreturn module.exports;})();\n' + stripEsmSyntax(await read('src/workspace-zip.js'));
-const atelier = stripEsmSyntax(desk) + '\n' + zipTools + '\n' + stripEsmSyntax(await read('src/atelier.js')) + '\n' + stripEsmSyntax(await read('src/atelier-client.js'));
+const atelier = stripEsmSyntax(await read('src/quick-find.js')) + '\n' + stripEsmSyntax(await read('src/data-center.js')) + '\n' + stripEsmSyntax(await read('src/smart-shelf.js')) + '\n' + stripEsmSyntax(await read('src/voice-client.js')) + '\n' + stripEsmSyntax(await read('src/series-client.js')) + '\n' + stripEsmSyntax(desk) + '\n' + zipTools + '\n' + stripEsmSyntax(await read('src/atelier.js')) + '\n' + stripEsmSyntax(await read('src/atelier-client.js'));
 const model = stripEsmSyntax(await read('src/model.js'));
 const locales = stripEsmSyntax(await read('src/locales.js'));
 const novelPresets = stripEsmSyntax(await read('src/novel-presets.js'));
@@ -283,7 +283,7 @@ const artifact = `window.__ModuleLoader__.load({\n id: ${JSON.stringify(manifest
 await rm(resolve(root, 'dist/v370'), { recursive: true, force: true });
 await mkdir(resolve(root, 'dist/v370/style-previews'), { recursive: true });
 await writeFile(resolve(root, 'dist/client.js'), artifact);
-const hostNames = (await readdir(resolve(root, 'src'))).filter(name => name.endsWith('.js') && !['client.js', 'novel-client.js', 'novel-launch-client.js', 'atelier-client.js', 'atelier.js', 'studio-desk.js', 'organizer.js', 'workspace-zip.js', 'model.js', 'locales.js'].includes(name));
+const hostNames = (await readdir(resolve(root, 'src'))).filter(name => name.endsWith('.js') && !['client.js', 'books-client.js', 'backup-client.js', 'cover-layout.js', 'book-batch.js', 'book-memory.js', 'plan-client.js', 'novel-client.js', 'novel-launch-client.js', 'quick-find.js', 'data-center.js', 'smart-shelf.js', 'voice-client.js', 'series-client.js', 'atelier-client.js', 'atelier.js', 'studio-desk.js', 'organizer.js', 'workspace-zip.js', 'model.js', 'locales.js'].includes(name));
 const previewNames = (await readdir(resolve(root, 'src/style-previews'))).filter(name => /\.(?:jpe?g|png|webp)$/i.test(name));
 if (previewNames.length < 14) throw new Error('Expected at least 14 style preview images in src/style-previews');
 for (const legacyDir of ['dist/v360', 'dist/v350', 'dist/v340']) {

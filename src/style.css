@@ -8787,5 +8787,486 @@
 }
 
 @container(min-width:721px){
- .cs-ddb4-root:not(.cs-ddb4-app-shell-expanded) .cs-ddb4-app-rail-nav .cs-ddb4-app-rail-btn {min-height:48px;padding-block:5px}
+ .cs-ddb4-root:not(.cs-ddb4-app-shell-expanded) .cs-ddb4-app-rail-nav .cs-ddb4-app-rail-btn {min-height:44px;padding-block:3px}
+}
+
+/* Personal library and manuscript editor */
+.cs-ddb4-books {
+  container:books / inline-size; display:flex; flex-direction:column; flex:1; min-height:0;
+  background:var(--qa-paper); color:var(--cs-ddb4-ink); font-size:14px; overflow:auto;
+  --binding:color-mix(in srgb,var(--qa-mark) 10%,var(--qa-sheet));
+}
+.cs-ddb4-books :is(header,footer),.cs-ddb4-books-row,.cs-ddb4-books-start {display:flex;align-items:center;gap:8px}
+.cs-ddb4-books button,.cs-ddb4-books input,.cs-ddb4-books textarea {min-width:0;font:inherit;color:inherit;border:0;background:none;border-radius:8px;box-shadow:none}
+.cs-ddb4-books button {cursor:pointer;white-space:nowrap;padding:7px 11px;font-size:13px;font-weight:500}
+.cs-ddb4-books button:disabled {opacity:.38;cursor:default}
+.cs-ddb4-books button:enabled:hover {background:var(--binding);color:var(--qa-mark)}
+.cs-ddb4-books button[data-kind=outline],.cs-ddb4-books-row input {border:1px solid var(--qa-rule);background:var(--qa-sheet)}
+.cs-ddb4-books button[data-kind=primary],.cs-ddb4-books button[data-kind=primary]:hover {background:var(--qa-action);color:white;padding:9px 18px}
+.cs-ddb4-books button[data-kind=primary]:hover {filter:brightness(1.12)}
+.cs-ddb4-books small,.cs-ddb4-books p,.cs-ddb4-books footer {color:var(--cs-ddb4-muted)}
+.cs-ddb4-books small {font-size:12px;white-space:pre-wrap}
+.cs-ddb4-books-shelf {width:min(100%,1080px);margin:0 auto;padding:clamp(22px,5cqw,60px)}
+.cs-ddb4-books-shelf header,.cs-ddb4-books aside header {justify-content:space-between}
+.cs-ddb4-books-shelf header small,.cs-ddb4-books article header small {font:600 11px/1.5 Georgia,serif;letter-spacing:.18em;color:var(--qa-mark)}
+.cs-ddb4-books-shelf h1,.cs-ddb4-books-shelf h2 {font:600 clamp(24px,3.6cqw,38px)/1.35 var(--qa-serif);margin:5px 0 0}
+.cs-ddb4-books-shelf h2 {font-size:clamp(22px,3cqw,30px)}
+.cs-ddb4-books-shelf h3 {margin:32px 0 16px;font-size:16px}
+.cs-ddb4-books-shelf form {margin:24px 0;display:flex;align-items:center;padding:clamp(20px,4cqw,46px);background:var(--qa-sheet);border:1px solid var(--qa-rule);border-radius:18px;gap:5%;justify-content:space-between}
+.cs-ddb4-books-shelf form>div {flex:1;min-width:0}
+.cs-ddb4-books-shelf form>svg {width:28%;color:var(--qa-mark)}
+.cs-ddb4-books-shelf p {margin:10px 0;line-height:1.8}
+.cs-ddb4-books-start {margin-top:23px;max-width:480px;background:var(--qa-paper);border:1px solid var(--qa-rule);border-radius:12px;padding:5px}
+.cs-ddb4-books-start input,.cs-ddb4-books-row input {flex:1;padding:8px 12px}
+.cs-ddb4-books-start:focus-within {border-color:var(--qa-mark)}
+.cs-ddb4-books-start input:focus {outline:none}
+.cs-ddb4-books-grid {display:grid;gap:18px;grid-template-columns:repeat(auto-fill,minmax(min(100%,210px),1fr))}
+.cs-ddb4-books button[data-kind=cover] {display:flex;align-items:start;flex-direction:column;gap:6px;white-space:normal;text-align:left;padding:24px 20px 20px 30px;background:linear-gradient(90deg,var(--binding) 10px,var(--qa-rule) 11px,var(--qa-sheet) 12px);border:1px solid var(--qa-rule);border-radius:5px 12px 12px 5px;box-shadow:0 3px 0 var(--qa-rule);min-height:185px}
+.cs-ddb4-books button[data-kind=cover]:hover {border-color:var(--qa-mark);transform:translateY(-2px)}
+.cs-ddb4-books-grid strong {font:600 22px/1.45 var(--qa-serif);overflow-wrap:anywhere}
+.cs-ddb4-books-grid span {margin-bottom:auto;overflow-wrap:anywhere;padding-bottom:20px}
+.cs-ddb4-books>header,.cs-ddb4-books-row,.cs-ddb4-books>[role=alert] {padding:12px 20px;background:var(--qa-sheet);border-bottom:1px solid var(--qa-rule)}
+.cs-ddb4-books-row {flex-wrap:wrap;justify-content:flex-end}
+.cs-ddb4-books>[role=alert] {color:var(--qa-mark);overflow-wrap:anywhere}
+.cs-ddb4-books button[data-kind=title] {flex:1;text-align:left;font-weight:600;overflow:hidden;text-overflow:ellipsis}
+.cs-ddb4-books button[data-kind=status] {font-size:12px;color:var(--cs-ddb4-muted)}
+.cs-ddb4-books-work {display:flex;flex:1;min-height:320px;position:relative}
+.cs-ddb4-books aside,.cs-ddb4-books article {display:flex;flex-direction:column;min-width:0}
+.cs-ddb4-books aside {width:clamp(185px,25%,285px);padding:18px 14px 8px;gap:16px;border-right:1px solid var(--qa-rule)}
+.cs-ddb4-books button[data-kind=info] {display:grid;grid-template-columns:auto 1fr;gap:6px 10px;text-align:left;padding:10px 6px 18px;border-bottom:1px solid var(--qa-rule);border-radius:0}
+.cs-ddb4-books button[data-kind=info] svg {grid-row:span 2;color:var(--qa-mark)}
+.cs-ddb4-books button[data-kind=info] strong {font:600 17px var(--qa-serif)}
+.cs-ddb4-books button[data-kind=info] :is(strong,small),.cs-ddb4-books nav span {text-overflow:ellipsis;overflow:hidden;white-space:nowrap}
+.cs-ddb4-books nav {overflow:auto;flex:1}
+.cs-ddb4-books nav button {display:flex;align-items:center;text-align:left;gap:12px;width:100%;padding:12px 10px;margin-bottom:4px}
+.cs-ddb4-books nav button[data-kind=selected] {background:var(--binding);color:var(--qa-mark);font-weight:600}
+.cs-ddb4-books article {flex:1;background:var(--qa-sheet);padding:clamp(22px,5cqw,60px) 5cqw 0}
+.cs-ddb4-books article>* {width:min(100%,740px);margin-inline:auto}
+.cs-ddb4-books article input {font:600 clamp(23px,3.5cqw,34px)/1.5 var(--qa-serif);padding:10px 0 16px;border-bottom:1px solid var(--qa-rule);border-radius:0}
+.cs-ddb4-books article textarea {resize:none;flex:1;padding:20px 0;font:18px/2 var(--qa-serif);letter-spacing:.025em}
+.cs-ddb4-books article :is(input,textarea):focus {outline:none;box-shadow:none}
+.cs-ddb4-books footer {border-top:1px solid var(--qa-rule);padding:10px 0;justify-content:space-between;gap:2px}
+.cs-ddb4-books footer button {padding:7px 5px}
+.cs-ddb4-books footer small {margin-right:auto}
+.cs-ddb4-books button[data-kind=toc] {display:none}
+@container books (max-width:670px){
+ .cs-ddb4-books-shelf form>svg,.cs-ddb4-books-work:not([data-toc=true]) aside {display:none}
+ .cs-ddb4-books-work aside {position:absolute;inset:0 auto 0 0;width:min(80%,280px);background:var(--qa-paper);z-index:3;box-shadow:8px 0 24px var(--qa-rule)}
+ .cs-ddb4-books button[data-kind=toc] {display:block;border:1px solid var(--qa-rule)}
+ .cs-ddb4-books>header,.cs-ddb4-books-row {padding:8px;gap:2px}
+ .cs-ddb4-books>header button,.cs-ddb4-books>header button[data-kind=primary] {padding:8px 6px}
+ .cs-ddb4-books-row input {flex-basis:100%}
+ .cs-ddb4-books article {padding:16px 16px 0}
+ .cs-ddb4-books footer small {font-size:11px}
+}
+@container books (max-width:390px){
+ .cs-ddb4-books-start {display:grid}
+ .cs-ddb4-books-shelf {padding:15px}
+ .cs-ddb4-books button[data-kind=title] {padding-inline:0}
+}
+
+/* In-context book editor */
+.cs-ddb4-books button[data-kind=assist] {display:flex;align-items:center;gap:6px;margin-left:auto;color:var(--qa-mark);border:1px solid var(--qa-rule)}
+.cs-ddb4-books button[data-kind=assist][aria-pressed=true],.cs-ddb4-books-actions button[aria-pressed=true] {background:var(--binding);color:var(--qa-mark);font-weight:600;border-color:var(--qa-mark)}
+.cs-ddb4-books-ai {width:clamp(292px,34cqw,380px);flex:none;display:flex;flex-direction:column;gap:14px;padding:20px;background:var(--qa-paper);border-left:1px solid var(--qa-rule);overflow:auto;overflow-wrap:anywhere}
+.cs-ddb4-books-ai header {color:var(--qa-mark)}
+.cs-ddb4-books-ai header strong {flex:1;font-size:16px}
+.cs-ddb4-books-ai header button {font-size:22px;line-height:1;padding:4px 8px}
+.cs-ddb4-books-ai small {line-height:1.65}
+.cs-ddb4-books-actions {display:grid;grid-template-columns:repeat(3,1fr);gap:6px}
+.cs-ddb4-books-actions button {padding:8px 2px;border:1px solid var(--qa-rule);background:var(--qa-sheet)}
+.cs-ddb4-books-ai textarea {padding:12px;line-height:1.75;min-height:94px;resize:vertical;border:1px solid var(--qa-rule);background:var(--qa-sheet);border-radius:10px}
+.cs-ddb4-books-ai textarea:focus {outline:1px solid var(--qa-mark)}
+.cs-ddb4-books-ai textarea[data-output] {min-height:150px;flex:1;font:16px/1.85 var(--qa-serif)}
+.cs-ddb4-books-controls {display:flex;align-items:center;justify-content:space-between;gap:4px}
+.cs-ddb4-books-ai [role=alert] {font-size:13px;color:var(--qa-mark)}
+@container books (max-width:700px){
+ .cs-ddb4-books-work[data-assist=true] {flex-direction:column}
+ .cs-ddb4-books-work[data-assist=true] article {min-height:180px;padding:10px 14px 0}
+ .cs-ddb4-books-work[data-assist=true] article input {font-size:19px;padding:4px 0}
+ .cs-ddb4-books-work[data-assist=true] article textarea {padding:8px 0;font-size:16px;line-height:1.65}
+ .cs-ddb4-books-work[data-assist=true] article footer {display:none}
+ .cs-ddb4-books-ai {width:100%;height:62%;gap:9px;padding:10px 14px;border-left:0;border-top:1px solid var(--qa-rule)}
+ .cs-ddb4-books-ai textarea {min-height:68px;padding:7px}
+ .cs-ddb4-books-ai header {display:none}
+}
+
+.cs-ddb4-books-ai blockquote {margin:0;padding:4px 10px;border-left:2px solid var(--qa-mark);font:14px/1.6 var(--qa-serif);max-height:66px;overflow:auto;flex-shrink:0;color:var(--cs-ddb4-muted)}
+
+/* Book planning */
+.cs-ddb4-books-idea {display:flex;flex-direction:column;align-items:end;background:var(--qa-sheet);border:1px solid var(--qa-rule);border-radius:12px;padding:10px;gap:6px}
+.cs-ddb4-books-idea:focus-within {border-color:var(--qa-mark)}
+.cs-ddb4-books-idea textarea {width:100%;padding:4px;resize:vertical;min-height:68px;line-height:1.65;outline:none}
+.cs-ddb4-books-idea button {display:flex;align-items:center;gap:7px}
+.cs-ddb4-books-shelf .cs-ddb4-books-start {margin-top:14px;max-width:none;border:0;background:none;padding:0}
+.cs-ddb4-books-shelf .cs-ddb4-books-start input {border:1px solid var(--qa-rule)}
+.cs-ddb4-books button[data-kind=plan] {margin-left:auto;color:var(--qa-mark)}
+.cs-ddb4-books button[data-kind=plan]+button[data-kind=assist] {margin-left:0}
+.cs-ddb4-books-guide {max-height:34%;overflow:auto;font-size:13px;line-height:1.7;background:var(--qa-paper);padding:8px 12px;border-radius:8px}
+.cs-ddb4-books-guide summary,.cs-ddb4-plan summary {cursor:pointer;color:var(--qa-mark)}
+.cs-ddb4-books-guide[open] summary {margin-bottom:8px}
+.cs-ddb4-plan {display:flex;flex-direction:column;min-height:0;flex:1}
+.cs-ddb4-plan>header {padding:12px 20px;justify-content:space-between;border-bottom:1px solid var(--qa-rule);background:var(--qa-sheet)}
+.cs-ddb4-plan-layout {display:flex;min-height:0;flex:1;overflow:auto}
+.cs-ddb4-plan-input,.cs-ddb4-plan-result {padding:clamp(20px,3.4cqw,50px);overflow:auto;overflow-wrap:anywhere}
+.cs-ddb4-plan-input {width:clamp(300px,35%,430px);display:flex;flex-direction:column;gap:15px;flex-shrink:0}
+.cs-ddb4-plan-input>* {flex-shrink:0}
+.cs-ddb4-plan-layout[data-result=false] .cs-ddb4-plan-input {width:min(100%,690px);margin:auto;background:var(--qa-sheet);border:1px solid var(--qa-rule);border-radius:18px}
+.cs-ddb4-plan-input textarea {resize:vertical;min-height:118px;border:1px solid var(--qa-rule);background:var(--qa-sheet);padding:12px;font-size:14px;line-height:1.8}
+.cs-ddb4-plan-layout[data-result=false] textarea {min-height:177px;font-size:16px}
+.cs-ddb4-plan-input textarea:focus {outline:1px solid var(--qa-mark)}
+.cs-ddb4-plan small {color:var(--qa-mark);letter-spacing:.09em;font-size:11px}
+.cs-ddb4-plan h1,.cs-ddb4-plan h2 {font:600 clamp(22px,2.8cqw,32px)/1.4 var(--qa-serif);margin:0}
+.cs-ddb4-plan h3 {margin:20px 0 5px;font-size:15px}
+.cs-ddb4-plan p {font-size:14px;line-height:1.8;margin:0;white-space:pre-wrap}
+.cs-ddb4-plan-input p:last-child {font-size:12px}
+.cs-ddb4-plan-row {display:flex;align-items:center;justify-content:flex-end;gap:6px;flex-wrap:wrap}
+.cs-ddb4-plan-questions {border-block:1px solid var(--qa-rule);padding:14px 0}
+.cs-ddb4-plan-questions p {margin-top:6px}
+.cs-ddb4-plan-result {background:var(--qa-sheet);border-left:1px solid var(--qa-rule);padding-bottom:0;flex:1}
+.cs-ddb4-plan-result h1 {margin:6px 0 12px;font-size:clamp(26px,3.6cqw,40px)}
+.cs-ddb4-plan-result h2 {margin-top:28px;padding-top:20px;border-top:1px solid var(--qa-rule);font-size:22px}
+.cs-ddb4-plan-result [data-part] {color:var(--qa-mark);font-size:14px}
+.cs-ddb4-plan-result details {border-bottom:1px solid var(--qa-rule);padding:13px 0;line-height:1.7}
+.cs-ddb4-plan-result summary {font:600 17px/1.6 var(--qa-serif);color:inherit}
+.cs-ddb4-plan-result summary small {margin-inline:8px}
+.cs-ddb4-plan-result details div {padding:12px 0 0 24px}
+.cs-ddb4-plan-result details p {margin:5px 0}
+.cs-ddb4-plan-result footer {position:sticky;bottom:0;padding:14px 0;background:var(--qa-sheet);border-top:1px solid var(--qa-rule);margin-top:20px;justify-content:flex-end;gap:8px;flex-wrap:wrap}
+@container books (max-width:720px){
+ .cs-ddb4-plan-layout {display:block}
+ .cs-ddb4-plan-input {width:100%}
+ .cs-ddb4-plan-result {overflow:visible}
+ .cs-ddb4-plan>header {padding:10px 5px}
+ .cs-ddb4-books article header small {display:none}
+ .cs-ddb4-books article header {gap:4px}
+ .cs-ddb4-books article header button {padding:7px}
+}
+.cs-ddb4-books button[data-kind=resume] {width:100%;display:flex;align-items:center;gap:15px;text-align:left;padding:16px 18px;margin:8px 0;border:1px solid var(--qa-rule);background:var(--qa-sheet);border-radius:12px;color:var(--qa-mark)}
+.cs-ddb4-books button[data-kind=resume] strong {flex:1;overflow:hidden;text-overflow:ellipsis;color:var(--cs-ddb4-ink);font:600 17px var(--qa-serif)}
+.cs-ddb4-books button[data-kind=resume] small {white-space:nowrap}
+.cs-ddb4-plan-field {display:flex;flex-direction:column;gap:6px;margin:14px 0;clear:both;color:var(--cs-ddb4-muted);font-size:13px}
+.cs-ddb4-plan-field :is(input,textarea) {width:100%;padding:10px 12px;border:1px solid var(--qa-rule);background:var(--qa-paper);color:var(--cs-ddb4-ink);font:15px/1.65 var(--qa-serif)}
+.cs-ddb4-plan-field textarea {min-height:96px;resize:vertical;field-sizing:content}
+.cs-ddb4-plan-field :is(input,textarea):focus {outline:1px solid var(--qa-mark)}
+.cs-ddb4-plan-result details .cs-ddb4-plan-row,.cs-ddb4-plan-result details div div {padding:0}
+.cs-ddb4-plan-result details {scroll-margin:60px}
+.cs-ddb4-interview {padding:16px;border:1px solid var(--qa-rule);border-radius:12px;background:var(--qa-paper);display:grid;gap:10px}
+.cs-ddb4-interview>div:first-child {display:flex;align-items:center;gap:7px;color:var(--qa-mark)}
+.cs-ddb4-interview>div:first-child button {margin-left:auto;padding:3px}
+.cs-ddb4-interview>div:first-child small {white-space:nowrap}
+.cs-ddb4-interview summary {cursor:pointer;font-size:13px;line-height:1.6}
+.cs-ddb4-interview details {padding-bottom:10px;border-bottom:1px solid var(--qa-rule)}
+.cs-ddb4-interview textarea {width:100%;margin-top:10px;min-height:94px}
+.cs-ddb4-interview :is(details,div:not(:first-child)) button {padding:4px 0;color:var(--cs-ddb4-muted);font-size:12px}
+.cs-ddb4-interview>p:last-child {line-height:1.6}
+.cs-ddb4-plan-layout[data-result=false] .cs-ddb4-plan-input>textarea {min-height:102px}
+.cs-ddb4-plan-layout .cs-ddb4-interview textarea {min-height:90px;font-size:14px}
+.cs-ddb4-interview>div>p:first-child {font-weight:600;color:var(--cs-ddb4-ink)}
+.cs-ddb4-interview>button:last-of-type {background:var(--binding);color:var(--qa-mark)}
+.cs-ddb4-books-memory {flex:none;border:1px solid var(--qa-rule);border-radius:10px;padding:10px 12px;background:var(--qa-sheet);font-size:13px;line-height:1.65}
+.cs-ddb4-books-memory summary {cursor:pointer;color:var(--qa-mark);font-weight:600}
+.cs-ddb4-books-memory label,.cs-ddb4-books-memory small {display:block;margin-top:10px}
+.cs-ddb4-books-memory input[type=checkbox] {margin:0 6px 0 0;vertical-align:middle;accent-color:var(--qa-mark)}
+.cs-ddb4-books-memory :is(textarea,select) {display:block;width:100%;padding:8px;margin-top:4px;color:inherit;background:var(--qa-paper);border:1px solid var(--qa-rule);border-radius:8px;font:inherit}
+.cs-ddb4-books-memory details {border-top:1px solid var(--qa-rule);padding-top:7px;margin-top:7px}
+.cs-ddb4-books-memory p {white-space:pre-wrap;max-height:190px;overflow:auto;margin:8px 0}
+.cs-ddb4-batch {display:flex;flex-direction:column;flex:1;min-height:0}
+.cs-ddb4-batch>header {background:var(--qa-sheet);border-bottom:1px solid var(--qa-rule);padding:13px 16px;justify-content:space-between}
+.cs-ddb4-batch-grid {display:grid;grid-template-columns:clamp(278px,33%,350px) minmax(0,1fr);min-height:0;flex:1}
+.cs-ddb4-batch-config,.cs-ddb4-batch-pages {display:flex;flex-direction:column;gap:14px;overflow:auto;padding:22px}
+.cs-ddb4-batch-pages {background:var(--qa-sheet);padding:clamp(18px,3.5cqw,46px);border-left:1px solid var(--qa-rule)}
+.cs-ddb4-batch h2,.cs-ddb4-batch h3 {margin:0;font:600 22px/1.4 var(--qa-serif);overflow-wrap:anywhere}
+.cs-ddb4-batch h2 {font-size:26px}
+.cs-ddb4-batch :is(p,small,label) {margin:0;line-height:1.65}
+.cs-ddb4-batch-config label {font-size:13px}
+.cs-ddb4-batch-config input {accent-color:var(--qa-mark);vertical-align:middle;margin:0 6px 0 0}
+.cs-ddb4-batch-config :is(textarea,select) {display:block;width:100%;border-radius:8px;padding:9px;background:var(--qa-sheet);color:inherit;border:1px solid var(--qa-rule);font:inherit;margin-top:5px}
+.cs-ddb4-batch-config textarea {resize:vertical;min-height:88px}
+.cs-ddb4-batch-range {display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
+.cs-ddb4-batch-range button {padding-inline:3px}
+.cs-ddb4-batch-pages nav {display:flex;gap:7px;overflow:auto;padding-bottom:10px;flex:none;border-bottom:1px solid var(--qa-rule)}
+.cs-ddb4-batch-pages nav button {text-align:left;flex:none;max-width:180px;overflow:hidden;text-overflow:ellipsis}
+.cs-ddb4-batch-pages nav small {display:block;font-size:11px}
+.cs-ddb4-batch-pages nav button[aria-pressed=true] {background:var(--binding);color:var(--qa-mark)}
+.cs-ddb4-batch-pages textarea {flex:1;min-height:180px;font:17px/1.95 var(--qa-serif);padding:10px 0;resize:none;border-radius:0;border-top:1px solid var(--qa-rule)}
+.cs-ddb4-batch-pages footer {justify-content:flex-end}
+.cs-ddb4-batch [role=status] {color:var(--qa-mark);line-height:1.6;overflow-wrap:anywhere}
+@container books (max-width:690px){
+ .cs-ddb4-batch-grid {display:flex;flex-direction:column;overflow:auto}
+ .cs-ddb4-batch-pages,.cs-ddb4-batch-config {overflow:visible;padding:16px}
+ .cs-ddb4-batch-pages {order:-1}
+ .cs-ddb4-batch>header {padding:8px 3px}
+ .cs-ddb4-books>header button[data-kind=outline] {font-size:12px;padding-inline:2px}
+}
+.cs-ddb4-books button[data-kind=pending-chapter] {text-align:left;color:var(--qa-mark);background:var(--binding);margin-block:6px}
+.cs-ddb4-batch-pages nav button {display:block}
+/* Library and editing controls */
+.cs-ddb4-root .cs-ddb4-org-library .cs-ddb4-library-tools {flex-direction:row;align-items:center;justify-content:flex-start;gap:8px}
+.cs-ddb4-root .cs-ddb4-org-library .cs-ddb4-library-tools input {order:-1;flex:1 1 160px;min-width:120px;max-width:none}
+.cs-ddb4-root .cs-ddb4-org-library .cs-ddb4-library-tools select {width:auto;flex:0 0 auto}
+.cs-ddb4-root .cs-ddb4-org-library .cs-ddb4-studio-library-tools {gap:10px;padding-block:0}
+.cs-ddb4-root :is(.cs-ddb4-qa-more,.cs-ddb4-qa-applied,.cs-ddb4-qa-first-idea) {display:flex;align-items:center;flex-wrap:wrap;gap:8px}
+.cs-ddb4-root :is(.cs-ddb4-qa-more button,.cs-ddb4-qa-more select,.cs-ddb4-qa-filter,.cs-ddb4-qa-format,.cs-ddb4-qa-applied button) {display:inline-flex;align-items:center;justify-content:center;gap:5px;min-height:34px;padding:6px 11px;font:inherit;font-size:13px;color:var(--cs-ddb4-ink);background:var(--qa-sheet);border:1px solid var(--qa-rule);border-radius:9px;cursor:pointer;white-space:nowrap}
+.cs-ddb4-root .cs-ddb4-qa-more select {width:auto;max-width:min(100%,240px);min-width:0;display:block;padding-right:28px}
+.cs-ddb4-root :is(.cs-ddb4-qa-filter,.cs-ddb4-qa-format,.cs-ddb4-qa-more button):is([aria-expanded=true],[aria-pressed=true],:hover),.cs-ddb4-qa-applied span {background:var(--qa-tint);color:var(--qa-mark)}
+.cs-ddb4-root .cs-ddb4-qa-applied button {color:var(--qa-mark);border:0;background:none;min-height:26px;padding:3px 8px}
+.cs-ddb4-qa-applied span {border-radius:6px;padding:4px 9px;overflow-wrap:anywhere;font-size:12px}
+.cs-ddb4-root .cs-ddb4-qa-first-idea {border:1px solid var(--qa-rule);border-radius:12px;padding:12px 16px;background:var(--qa-sheet);color:var(--cs-ddb4-muted);font-size:14px}
+.cs-ddb4-qa-first-idea span {flex:1 1 180px}
+.cs-ddb4-root .cs-ddb4-qa-format {display:none}
+@container (max-width:720px){
+ .cs-ddb4-root .cs-ddb4-org-library .cs-ddb4-library-tools input {flex:1 1 55%;min-width:0}
+ .cs-ddb4-root .cs-ddb4-qa-filter {order:-1}
+ .cs-ddb4-root .cs-ddb4-org-library .cs-ddb4-library-tools {gap:6px}
+ .cs-ddb4-root .cs-ddb4-org-library .cs-ddb4-lib-kpi-pills {flex-wrap:nowrap;overflow:auto;max-width:100%;justify-content:flex-start}
+ .cs-ddb4-root .cs-ddb4-org-library .cs-ddb4-lib-kpi-pill {flex:none}
+}
+@container (max-width:480px){
+ .cs-ddb4-root .cs-ddb4-org-library .cs-ddb4-library-tools .cs-ddb4-segmented-mini:last-child {margin-left:auto}
+ .cs-ddb4-root .cs-ddb4-org-library .cs-ddb4-library-tools input {flex-basis:65%}
+ .cs-ddb4-root .cs-ddb4-org-library .cs-ddb4-library-tools select {margin-left:auto}
+}
+@container (min-width:721px){
+ .cs-ddb4-root.cs-ddb4-app-shell-expanded .cs-ddb4-app-rail-nav .cs-ddb4-app-rail-btn {min-height:clamp(33px,4.7vh,42px);padding-block:0}
+ .cs-ddb4-root.cs-ddb4-app-shell-expanded .cs-ddb4-desk-group {padding-block:8px 2px}
+ .cs-ddb4-root.cs-ddb4-app-shell-expanded .cs-ddb4-app-rail-foot .cs-ddb4-app-rail-btn {min-height:35px}
+}
+@container document-pane (max-width:680px){
+ .cs-ddb4-root .cs-ddb4-qa-format {display:inline-flex;padding:4px 7px;min-height:29px;font-size:12px}
+ .cs-ddb4-root .cs-ddb4-dual-doc-sheet .cs-ddb4-wc-rich-toolbar:not([data-open=true]) {display:none}
+ .cs-ddb4-root .cs-ddb4-dual-work-pane .cs-ddb4-dual-doc-sheet {gap:10px;padding:16px}
+ .cs-ddb4-root .cs-ddb4-dual-doc-channel>.cs-ddb4-actions {gap:5px}
+ .cs-ddb4-root .cs-ddb4-dual-doc-channel .cs-ddb4-studio-info-btn {padding:4px;min-height:29px}
+}
+@container document-pane (max-width:525px){
+ .cs-ddb4-root .cs-ddb4-dual-doc-channel-left {display:none}
+ .cs-ddb4-root .cs-ddb4-dual-doc-channel>.cs-ddb4-actions {justify-content:space-between}
+ .cs-ddb4-root .cs-ddb4-dual-work-pane .cs-ddb4-dual-doc-title {font-size:20px;line-height:1.38}
+ .cs-ddb4-root .cs-ddb4-dual-work-pane .cs-ddb4-dual-doc-body {padding-block:6px}
+}
+.cs-ddb4-root .cs-ddb4-qa-today {display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin:0 0 18px;border-block:1px solid var(--qa-rule);padding-block:8px}
+.cs-ddb4-root .cs-ddb4-qa-today button {display:flex;align-items:center;gap:8px;white-space:nowrap;padding:7px 9px;border:0;border-radius:8px;background:none;color:var(--cs-ddb4-muted);font-size:13px;cursor:pointer}
+.cs-ddb4-desk-reminder,.cs-ddb4-desk-links {display:flex;align-items:center;min-width:0}
+.cs-ddb4-desk-reminder {flex:1 1 320px}
+.cs-ddb4-desk-links {flex-wrap:wrap;margin-left:auto}
+.cs-ddb4-root .cs-ddb4-desk-reminder button+button {font-variant-numeric:tabular-nums;font-size:11px;gap:5px}
+.cs-ddb4-root .cs-ddb4-desk-links b {font-variant-numeric:tabular-nums;color:var(--cs-ddb4-ink)}
+.cs-ddb4-root .cs-ddb4-qa-today button:has(strong) {margin-right:auto;min-width:0;flex:1 1 220px;color:var(--qa-mark)}
+.cs-ddb4-root .cs-ddb4-qa-today button:hover,.cs-ddb4-qa-pending {background:var(--qa-tint);color:var(--qa-mark)}
+.cs-ddb4-root .cs-ddb4-qa-today button strong {min-width:0;text-overflow:ellipsis;overflow:hidden;color:var(--cs-ddb4-ink);font-weight:500}
+.cs-ddb4-root .cs-ddb4-qa-today button svg {flex:none}
+.cs-ddb4-qa-pending {padding:4px 8px;border-radius:7px;white-space:nowrap;font-size:12px}
+.cs-ddb4-root .cs-ddb4-org-library .cs-ddb4-qa-view {display:none}
+@container document-pane (max-width:525px){
+ .cs-ddb4-root .cs-ddb4-dual-doc-channel[data-open=true] .cs-ddb4-dual-doc-channel-left {display:flex}
+}
+@container (max-width:520px){
+ .cs-ddb4-root .cs-ddb4-org-library .cs-ddb4-section-head {gap:8px;padding:0 0 8px;margin:0;min-height:0}
+ .cs-ddb4-root .cs-ddb4-org-library .cs-ddb4-section-head .cs-ddb4-actions {gap:4px}
+ .cs-ddb4-root .cs-ddb4-org-library .cs-ddb4-section-head button {font-size:12px;padding:5px 6px;min-height:31px;gap:3px}
+ .cs-ddb4-root .cs-ddb4-org-library .cs-ddb4-section-head button svg {display:none}
+ .cs-ddb4-root .cs-ddb4-org-library .cs-ddb4-library-tools .cs-ddb4-qa-view {display:block}
+ .cs-ddb4-root .cs-ddb4-org-library .cs-ddb4-library-tools [role=group] {display:none}
+ .cs-ddb4-root .cs-ddb4-org-library .cs-ddb4-library-tools select {flex:1 1 64px;min-width:0;width:0;font-size:12px;padding:6px 18px 6px 5px;margin:0}
+ .cs-ddb4-root .cs-ddb4-org-library .cs-ddb4-library-tools [role=tablist] button {font-size:12px;padding-inline:5px}
+ .cs-ddb4-root .cs-ddb4-org-library .cs-ddb4-lib-kpi-pill {padding:4px 5px;gap:3px;font-size:12px}
+ .cs-ddb4-root .cs-ddb4-org-library .cs-ddb4-lib-kpi-pills {gap:1px}
+}
+
+.cs-ddb4-root .cs-ddb4-portability-card{flex-direction:column;flex-wrap:nowrap;min-width:0}
+.cs-ddb4-root .cs-ddb4-portability-copy{min-width:0}
+.cs-ddb4-backup-options,.cs-ddb4-backup-history{display:flex;flex-wrap:wrap;align-items:center;gap:10px 18px;font-size:13px}
+.cs-ddb4-backup-options label{display:flex;align-items:center;gap:6px;cursor:pointer}
+.cs-ddb4-root .cs-ddb4-backup-options input{width:15px;height:15px;margin:0;accent-color:var(--qa-mark)}
+.cs-ddb4-backup-history{border-top:1px solid var(--qa-rule);padding-top:12px;gap:8px}
+.cs-ddb4-backup-history>:first-child{flex:1 1 155px}
+.cs-ddb4-backup-history small{display:block;color:var(--cs-ddb4-muted);margin-top:4px}
+
+/* Task center */
+.cs-ddb4-queue-tabs{
+  display:flex;flex-wrap:wrap;align-items:center;gap:4px;padding:4px;
+  background:var(--qa-sheet);border:1px solid var(--qa-rule);border-radius:12px
+}
+.cs-ddb4-queue-tabs button{
+  display:flex;align-items:center;justify-content:center;gap:8px;flex:1 0 auto;
+  cursor:pointer;padding:9px 10px;color:var(--cs-ddb4-muted);font:inherit;font-size:13px;
+  border:0;border-radius:8px;background:transparent
+}
+.cs-ddb4-queue-tabs button:hover,.cs-ddb4-queue-tabs button[aria-pressed=true]{background:var(--qa-tint);color:var(--qa-mark)}
+.cs-ddb4-queue-tabs button[aria-pressed=true]{font-weight:650}
+.cs-ddb4-queue-tabs strong{font-variant-numeric:tabular-nums;color:inherit}
+.cs-ddb4-root .cs-ddb4-queue-search{grid-column:1/-1;min-width:0;width:100%;font-size:13px;padding:9px 10px}
+.cs-ddb4-management-task-filters select{min-width:0;width:100%}
+.cs-ddb4-queue-confirm{display:flex;align-items:center;gap:8px;flex-wrap:wrap;padding:12px 16px;border:1px solid var(--qa-rule);border-radius:10px}
+.cs-ddb4-queue-confirm span{flex:1 1 220px;font-size:13px;line-height:1.55}
+.cs-ddb4-management-tasks-page .cs-ddb4-management-task-row[aria-pressed=true]{background:var(--qa-tint);border-color:var(--qa-rule)}
+.cs-ddb4-management-tasks-page .cs-ddb4-management-task-filters{flex-shrink:0}
+@container (max-width:720px){
+  .cs-ddb4-queue-tabs button{padding:7px 5px;gap:5px;font-size:12px}
+}
+
+@container (max-width:520px){
+  .cs-ddb4-queue-tabs button{flex:1 0 22%;min-height:34px;flex-wrap:wrap}
+}
+
+@container (max-width:720px){
+  .cs-ddb4-root .cs-ddb4-qa-today{gap:2px}
+  .cs-ddb4-desk-reminder,.cs-ddb4-desk-links{flex-basis:100%}
+  .cs-ddb4-root .cs-ddb4-qa-today button{font-size:12px;gap:5px;padding:7px 6px}
+  .cs-ddb4-root .cs-ddb4-desk-links button{flex:auto;justify-content:center}
+}
+
+.cs-ddb4-source-match{border-radius:6px;background:var(--qa-tint);color:var(--qa-mark);padding:3px 7px}
+.cs-ddb4-source-preview summary{cursor:pointer;color:var(--qa-mark);font-size:13px;width:fit-content}
+.cs-ddb4-qa-body .cs-ddb4-source-preview p{margin-top:10px;padding:12px;background:var(--qa-sheet);max-height:32vh;overflow:auto;border-radius:8px;overscroll-behavior:contain}
+.cs-ddb4-qa-panel .cs-ddb4-qa-line select{min-width:0;max-width:100%}
+
+.cs-ddb4-review-tabs{display:flex;align-items:center;flex-wrap:wrap;gap:6px}
+.cs-ddb4-qa-panel .cs-ddb4-review-tabs button{border-radius:8px;font-size:12px;padding:7px 10px}
+.cs-ddb4-qa-panel .cs-ddb4-review-tabs button[aria-pressed=true],.cs-ddb4-review-hit{color:var(--qa-mark);background:var(--qa-tint);border-color:var(--qa-rule)}
+.cs-ddb4-review-hit{padding:3px 7px;border-radius:6px;font-size:12px}
+
+.cs-ddb4-adapt-editor label{display:block;font-size:13px;font-weight:550}
+.cs-ddb4-adapt-editor label :is(input:not([type=checkbox]),textarea){display:block;width:100%;margin-top:5px;line-height:1.7;font-weight:400}
+.cs-ddb4-adapt-editor details{color:var(--cs-ddb4-muted);font-size:13px}
+.cs-ddb4-adapt-editor details p{padding:12px;margin-top:6px;max-height:26vh;overflow:auto;background:var(--qa-sheet);border-radius:8px}
+.cs-ddb4-adapt-footer{border-top:1px solid var(--qa-rule);padding:12px 20px;display:flex;align-items:center;gap:10px;flex-wrap:wrap}
+.cs-ddb4-adapt-footer small{flex:1 1 180px}
+
+.cs-ddb4-cover-options{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(210px,100%),1fr));gap:10px}
+.cs-ddb4-root .cs-ddb4-cover-options>:is(button,div){display:flex;flex-direction:column;align-items:stretch;justify-content:flex-start;text-align:left;gap:10px;padding:16px;border-radius:12px;background:var(--qa-sheet);border:1px solid var(--qa-rule);white-space:normal;overflow-wrap:anywhere;height:auto;line-height:1.6;min-width:0}
+.cs-ddb4-root .cs-ddb4-cover-options button[aria-pressed=true]{background:var(--qa-tint);border-color:var(--qa-mark)}
+.cs-ddb4-cover-options strong{font:600 18px/1.45 var(--qa-serif)}
+.cs-ddb4-cover-options p{border-top:1px solid var(--qa-rule);padding-top:10px}
+
+.cs-ddb4-cover-layout{display:block;width:100%;height:auto;border-radius:6px}
+.cs-ddb4-cover-large .cs-ddb4-cover-layout{max-height:60vh;object-fit:contain;margin-top:10px}
+.cs-ddb4-cover-large summary{font-size:13px;color:var(--qa-mark)}
+
+.cs-ddb4-cover-custom{display:grid;gap:10px;border:1px solid var(--qa-rule);background:var(--qa-sheet);border-radius:12px;padding:12px}
+.cs-ddb4-root .cs-ddb4-cover-custom label{display:flex;align-items:center;gap:7px;font-size:13px;white-space:nowrap}
+.cs-ddb4-root .cs-ddb4-qa-panel .cs-ddb4-cover-custom input:is([type=color],[type=range]){width:32px;height:28px;min-height:0;min-width:0;padding:1px;margin:0;cursor:pointer;accent-color:var(--qa-mark)}
+.cs-ddb4-root .cs-ddb4-qa-panel .cs-ddb4-cover-custom input[type=range]{width:104px}
+.cs-ddb4-cover-upload{position:relative;overflow:hidden;padding:6px 10px;border:1px dashed var(--qa-mark);border-radius:8px;color:var(--qa-mark)}
+.cs-ddb4-cover-upload:focus-within{outline:2px solid var(--qa-mark)}
+.cs-ddb4-cover-upload input[type=file]{position:absolute;inset:0;opacity:0;cursor:pointer}
+
+.cs-ddb4-root .cs-ddb4-qa-launch:not(.cs-ddb4-desk-compact)>div{grid-template-columns:repeat(auto-fit,minmax(min(152px,100%),1fr))}
+.cs-ddb4-root .cs-ddb4-qa-launch button:first-child{background:var(--qa-tint);color:var(--qa-mark)}
+.cs-ddb4-root .cs-ddb4-qa-panel>nav{overflow-x:auto;flex-wrap:nowrap;flex-shrink:0}
+.cs-ddb4-root .cs-ddb4-qa-panel>nav button{flex-shrink:0}
+.cs-ddb4-series article{display:grid;gap:12px;padding:16px;border:1px solid var(--qa-rule);border-radius:12px;background:var(--qa-sheet)}
+.cs-ddb4-series summary{cursor:pointer;color:var(--qa-mark);font-weight:550;padding:5px 0}
+.cs-ddb4-series details label{margin-top:10px}
+.cs-ddb4-series progress{width:100%;height:7px;accent-color:var(--qa-mark)}
+.cs-ddb4-series .cs-ddb4-qa-line>strong{font:600 20px/1.45 var(--qa-serif);flex:1;overflow-wrap:anywhere}
+.cs-ddb4-series .cs-ddb4-qa-line>small{margin-right:auto}
+.cs-ddb4-series article>button{white-space:normal;text-align:left;overflow-wrap:anywhere;height:auto}
+
+.cs-ddb4-series-brief{display:grid;grid-template-columns:auto minmax(0,1fr);gap:8px 18px;line-height:1.75;font-size:14px;overflow-wrap:anywhere}
+.cs-ddb4-series-brief small{line-height:24px;color:var(--cs-ddb4-muted)}
+
+.cs-ddb4-voice{border:1px solid var(--qa-rule);background:var(--qa-sheet);padding:12px 15px;border-radius:12px}
+.cs-ddb4-voice summary{color:var(--qa-mark);cursor:pointer;font-weight:600;font-size:14px}
+.cs-ddb4-voice-inner,.cs-ddb4-voice-inner article{display:grid;gap:10px;min-width:0;padding-top:12px}
+.cs-ddb4-voice-inner article{border-block:1px solid var(--qa-rule);padding-bottom:12px}
+.cs-ddb4-voice-inner details p{white-space:pre-wrap;overflow-wrap:anywhere;line-height:1.7}
+.cs-ddb4-voice-list{display:grid;max-height:158px;overflow:auto;gap:4px}
+.cs-ddb4-root .cs-ddb4-voice-list button{text-align:left;display:block;white-space:nowrap;text-overflow:ellipsis;overflow:hidden}
+.cs-ddb4-root .cs-ddb4-voice-inner button[aria-pressed=true]{background:var(--qa-tint);color:var(--qa-mark);border-color:var(--qa-mark)}
+
+.cs-ddb4-smart-strip{display:flex;align-items:center;border-radius:9px;background:var(--qa-tint);margin:5px 0;min-width:0;max-width:100%}
+.cs-ddb4-root .cs-ddb4-smart-strip button{display:flex;align-items:center;gap:8px;min-width:0;background:none;border:none;padding:6px 9px;font-size:12px;color:var(--qa-mark)}
+.cs-ddb4-root .cs-ddb4-smart-strip button:first-child{flex:1;text-align:left}
+.cs-ddb4-smart-strip strong,.cs-ddb4-smart-strip svg{flex:none}
+.cs-ddb4-smart-strip span{overflow:hidden;white-space:nowrap;text-overflow:ellipsis;color:var(--cs-ddb4-muted)}
+.cs-ddb4-root .cs-ddb4-smart-result label{display:flex;align-items:center;gap:9px;font-weight:600;cursor:pointer}
+.cs-ddb4-smart-result:has(input:checked){border-color:var(--qa-mark);background:var(--qa-tint)}
+.cs-ddb4-smart-result>p{white-space:pre-wrap;max-height:150px;overflow:auto;line-height:1.8}
+
+.cs-ddb4-root .cs-ddb4-dc-page{width:100%;max-width:1160px;max-height:none;margin:auto;overflow:visible;border:0;background:transparent;padding:8px 0 24px}
+.cs-ddb4-dc-title{display:flex;align-items:baseline;justify-content:space-between;flex-wrap:wrap;gap:8px;margin:0 0 20px}
+.cs-ddb4-dc-title h2{font:700 clamp(25px,3cqw,34px)/1.35 var(--qa-serif);letter-spacing:.02em;margin:0}
+.cs-ddb4-root .cs-ddb4-dc{display:flex;flex-direction:column;gap:16px;min-width:0;container-type:inline-size;font-variant-numeric:tabular-nums}
+.cs-ddb4-dc-tabs{display:flex;gap:22px;border-bottom:1px solid var(--qa-rule)}
+.cs-ddb4-root .cs-ddb4-dc-tabs button{border:0;border-radius:0;border-bottom:2px solid transparent;background:transparent;padding:6px 0 10px;color:var(--cs-ddb4-muted)}
+.cs-ddb4-root .cs-ddb4-dc-tabs button[aria-pressed=true]{border-color:var(--qa-mark);color:var(--qa-mark);font-weight:650}
+.cs-ddb4-dc-cards,.cs-ddb4-dc-grid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:12px}
+.cs-ddb4-dc-grid{grid-template-columns:minmax(0,1.8fr) minmax(0,1fr)}
+.cs-ddb4-dc-cards>div,.cs-ddb4-root .cs-ddb4-dc-box{display:flex;flex-direction:column;gap:7px;border-radius:14px;border:1px solid var(--qa-rule);padding:17px 19px;background:var(--qa-sheet);min-width:0}
+.cs-ddb4-dc-cards>div:first-child{background:var(--qa-tint)}
+.cs-ddb4-dc-cards strong,.cs-ddb4-dc-rate{font:600 clamp(23px,3.4cqw,36px)/1.3 Georgia,serif;overflow-wrap:anywhere}
+.cs-ddb4-dc-rate{color:var(--qa-mark)}
+.cs-ddb4-dc-box>.cs-ddb4-qa-line>strong,.cs-ddb4-dc-box>.cs-ddb4-qa-line>small{margin-right:auto}
+.cs-ddb4-root .cs-ddb4-dc-box>.cs-ddb4-qa-line>:is(select,input){max-width:195px}
+.cs-ddb4-dc-chart{display:flex;align-items:flex-end;gap:5px;flex:1;margin:6px 0}
+.cs-ddb4-dc-chart>div{display:grid;justify-items:center;gap:4px;flex:1;min-width:0;font-size:12px}
+.cs-ddb4-dc-chart i{display:block;width:58%;max-width:40px;background:var(--qa-mark);border-radius:5px 5px 1px 1px}
+.cs-ddb4-dc-chart small{font-size:11px}
+.cs-ddb4-dc-rank{display:flex;align-items:center;gap:10px;border-bottom:1px solid var(--qa-rule)}
+.cs-ddb4-dc-rank input{accent-color:var(--qa-mark)}
+.cs-ddb4-root .cs-ddb4-dc-rank button{display:grid;grid-template-columns:24px minmax(0,1fr) minmax(60px,24%) minmax(64px,auto);gap:12px;background:transparent;flex:1;min-width:0;text-align:left;border:none;padding:8px 0}
+.cs-ddb4-dc-rank span>*{display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.cs-ddb4-dc-rank span small{margin-top:4px}
+.cs-ddb4-dc-rank i,.cs-ddb4-dc-rank b{display:block;height:6px;background:var(--qa-tint);border-radius:6px}
+.cs-ddb4-dc-rank b{background:var(--qa-mark)}
+.cs-ddb4-dc-rank button>strong{text-align:right}
+.cs-ddb4-dc-scroll{overflow:auto}
+.cs-ddb4-dc-scroll table{border-collapse:collapse;width:100%;font-size:13px}
+.cs-ddb4-dc-scroll :is(td,th){padding:11px 10px;min-width:86px;max-width:235px;text-align:right;overflow-wrap:anywhere;border-bottom:1px solid var(--qa-rule)}
+.cs-ddb4-dc-scroll :is(td,th):first-child{text-align:left;min-width:104px}
+.cs-ddb4-dc-scroll th{background:var(--qa-tint)}
+.cs-ddb4-dc .cs-ddb4-qa-rank small{grid-column:1/-1;text-align:right;color:var(--qa-mark)}
+@container (max-width:620px){
+.cs-ddb4-dc-grid{grid-template-columns:1fr}
+.cs-ddb4-dc-cards{grid-template-columns:repeat(2,minmax(0,1fr))}
+.cs-ddb4-dc-cards>div,.cs-ddb4-root .cs-ddb4-dc-box{padding:12px}
+.cs-ddb4-root .cs-ddb4-dc-rank button{grid-template-columns:18px minmax(0,1fr) auto;gap:6px}
+.cs-ddb4-dc-rank i{display:none}
+.cs-ddb4-dc-chart small{font-size:10px}
+.cs-ddb4-root .cs-ddb4-dc-box>.cs-ddb4-qa-line>:is(select,input){max-width:none}
+}
+
+.cs-ddb4-root .cs-ddb4-qa-find{width:min(640px,100%);max-width:640px;height:min(620px,78vh);max-height:86vh}
+.cs-ddb4-root .cs-ddb4-qa-find>header{padding:14px 20px 9px;gap:12px}
+.cs-ddb4-root .cs-ddb4-qa-find>header input{background:transparent;font-size:16px;border:0;box-shadow:none;padding-left:0;outline:none}
+.cs-ddb4-root .cs-ddb4-qa-find>header button{font-size:11px;padding:4px 7px;color:var(--cs-ddb4-muted)}
+.cs-ddb4-root .cs-ddb4-qa-find>nav{padding-inline:22px;gap:20px}
+.cs-ddb4-root .cs-ddb4-qa-find article{padding:8px 12px 16px;gap:2px;flex:1}
+.cs-ddb4-root .cs-ddb4-qa-find article button{gap:14px;padding:10px 13px;min-height:42px;flex:none}
+.cs-ddb4-root .cs-ddb4-qa-find article button>svg{flex:none;color:var(--cs-ddb4-muted)}
+.cs-ddb4-root .cs-ddb4-qa-find article button[aria-selected=true]{background:var(--qa-tint);color:var(--qa-mark)}
+.cs-ddb4-root .cs-ddb4-qa-find article button strong{display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:14px;font-weight:550}
+.cs-ddb4-root .cs-ddb4-qa-find article button>small{margin:0;flex:none}
+.cs-ddb4-root .cs-ddb4-qa-find .cs-ddb4-find-heading{margin:12px 12px 5px;font-weight:600;font-size:12px;flex:none}
+.cs-ddb4-root .cs-ddb4-qa-find footer{padding:11px 24px;border-top:1px solid var(--qa-rule);font-size:12px;color:var(--cs-ddb4-muted)}
+.cs-ddb4-root .cs-ddb4-rail-resume{color:var(--qa-mark);background:var(--qa-tint)}
+.cs-ddb4-root .cs-ddb4-qa-launch:not(.cs-ddb4-desk-compact)>div{grid-template-columns:repeat(4,minmax(0,1fr));gap:10px}
+.cs-ddb4-root .cs-ddb4-qa-launch:not(.cs-ddb4-desk-compact) button{border:1px solid var(--qa-rule);padding:13px 11px;gap:4px 9px;background:var(--qa-sheet)}
+.cs-ddb4-root .cs-ddb4-qa-launch button:first-child{background:var(--qa-sheet);color:var(--cs-ddb4-ink)}
+.cs-ddb4-root .cs-ddb4-qa-launch:not(.cs-ddb4-desk-compact) button:hover{border-color:var(--qa-mark);background:var(--qa-tint)}
+.cs-ddb4-root .cs-ddb4-qa-launch:not(.cs-ddb4-desk-compact) button>span{background:var(--qa-tint);color:var(--qa-mark);width:34px;height:36px;border-radius:10px}
+.cs-ddb4-root .cs-ddb4-qa-launch:not(.cs-ddb4-desk-compact) small{font-size:12px}
+.cs-ddb4-root .cs-ddb4-dual-composer>.cs-ddb4-org-controls{flex-wrap:nowrap;justify-content:space-between;gap:3px}
+.cs-ddb4-root .cs-ddb4-dual-composer>.cs-ddb4-org-controls>button{padding:4px;display:grid;place-items:center}
+.cs-ddb4-root .cs-ddb4-dual-composer>.cs-ddb4-org-controls .cs-ddb4-desk-mode button{padding:4px 6px;font-size:12px}
+.cs-ddb4-root .cs-ddb4-dual-composer:has(>.cs-ddb4-org-controls) .cs-ddb4-dual-composer-tools{flex-wrap:nowrap;gap:2px}
+.cs-ddb4-root .cs-ddb4-dual-composer:has(>.cs-ddb4-org-controls) .cs-ddb4-dual-composer-pill-wrap{min-width:0;flex:1 1 auto}
+.cs-ddb4-root .cs-ddb4-dual-composer:has(>.cs-ddb4-org-controls) .cs-ddb4-dual-composer-pill{min-width:0;padding-inline:6px}
+.cs-ddb4-root .cs-ddb4-dual-composer:has(>.cs-ddb4-org-controls) .cs-ddb4-dual-composer-pill>span{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+@container (max-width:740px){
+.cs-ddb4-root .cs-ddb4-qa-launch:not(.cs-ddb4-desk-compact)>div{grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
+}
+@media(min-width:721px) and (max-height:820px){
+.cs-ddb4-root:not(.cs-ddb4-app-shell-expanded) .cs-ddb4-app-rail-nav .cs-ddb4-app-rail-btn{min-height:39px;padding-block:2px;gap:2px}
+.cs-ddb4-root:not(.cs-ddb4-app-shell-expanded) .cs-ddb4-app-rail-nav{gap:1px}
+}
+
+.cs-ddb4-root .cs-ddb4-rail-fixed-find{flex:0 0 34px;width:34px;height:34px;min-height:0;padding:0;background:var(--qa-tint)}
+.cs-ddb4-root .cs-ddb4-qa-find article button>small:empty{display:none}
+@container(max-width:720px){
+.cs-ddb4-root .cs-ddb4-app-rail-nav{mask-image:linear-gradient(to right,currentColor 0%,currentColor calc(100% - 10px),transparent);padding-right:10px}
+.cs-ddb4-root .cs-ddb4-app-rail-nav .cs-ddb4-app-rail-btn{scroll-margin-inline:10px}
+.cs-ddb4-root .cs-ddb4-qa-find>nav{padding-inline:15px;gap:14px}
 }

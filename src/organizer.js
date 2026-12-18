@@ -31,8 +31,11 @@ export function reviewedEdit(body, range, result) {
   return { before: body.slice(start, end), after: after.slice(start, after.length - tail.length), body, range };
 }
 export function memoryContext(record, materials) {
-  if (!record?.enabled || !record.text?.trim()) return materials;
-  const rules = '【作者写作偏好，仅在符合本次要求时参考】\n' + record.text.slice(0, 1800);
+  const parts = [];
+  if (record?.enabled && record.text?.trim()) parts.push('【作者写作偏好，仅在符合本次要求时参考】\n' + record.text.slice(0, 1800));
+  if (record?.voice?.enabled && record.voice.rule?.trim()) parts.push('【个人文风，仅参考表达方式，不复述样本经历，优先满足本次要求】\n' + record.voice.rule.slice(0, 2400));
+  if (!parts.length) return materials;
+  const rules = parts.join('\n\n');
   return [materials.slice(0, 60000 - rules.length - 2), rules].filter(Boolean).join('\n\n');
 }
 export function storedInputs(cache, epoch) {
@@ -63,6 +66,11 @@ export function createOrganizer(React, { c, Icon, RootModalPortal, readLocalVaul
     const key = base + name;
     const [data, set] = useState(() => readLocalVault(key, null) ?? defaultValue);
     const [failed, fail] = useState(false);
+    useEffect(() => {
+      const reload = () => set(readLocalVault(key, null) ?? defaultValue);
+      window.addEventListener('cs-ddb4-restored', reload);
+      return () => window.removeEventListener('cs-ddb4-restored', reload);
+    }, [key]);
     function save(next) {
       try {
         localStorage.setItem(key, JSON.stringify(next));
@@ -141,10 +149,18 @@ export function createOrganizer(React, { c, Icon, RootModalPortal, readLocalVaul
   }
   function useMemory(account, platform) {
     const [all, save, failed] = useLocal('memory', {});
+    const [profiles, saveProfiles, voiceFailed] = useLocal('voices', {});
     const id = platform + ':' + (account?.id || '_');
     return {
       id,
-      record: all[id] || {},
+      record: { ...all[id], voice: profiles[id] },
+      voiceFailed,
+      saveVoice: profile => {
+        const next = {...profiles};
+        if (profile) next[id] = profile;
+        else delete next[id];
+        return saveProfiles(next);
+      },
       failed,
       save: (record) => {
         const next = { ...all };
@@ -168,6 +184,11 @@ export function createOrganizer(React, { c, Icon, RootModalPortal, readLocalVaul
         account?.name || t('deskGeneral'),
       ),
       h('p', null, t('orgPrivacy')),
+      memory.record.voice && h('label',null,
+        h('input',{type:'checkbox',checked:memory.record.voice.enabled,
+          onChange:e=>memory.saveVoice({...memory.record.voice,enabled:e.target.checked})}),
+        t('qaVoiceEnabled')),
+      memory.voiceFailed && h('p',{role:'alert'},t('orgFailed')),
       h('textarea', {
         rows: 7,
         autoFocus: true,

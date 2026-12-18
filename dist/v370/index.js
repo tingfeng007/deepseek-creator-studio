@@ -1,5 +1,10 @@
 import { StudioService, domainSpec, ENDPOINT, toolParameters, legacyToolParameters } from './store.js';
 import { createAIService } from './ai.js';
+import { planBook, interviewBook } from './book-plan.js';
+import { planSeries } from './series.js';
+import { planCovers } from './cover-ideas.js';
+import { assistBook } from './book-assist.js';
+import { createBooks } from './books.js';
 import { novelDomainSpec } from './novel.js';
 import { createMediaService } from './media.js';
 import { createConnectionsService } from './connections.js';
@@ -15,6 +20,8 @@ export const inject = ['storageDomain', 'connection', 'tools', 'agents', 'agentD
 export async function apply(ctx) {
   const domain = await ctx.storageDomain.open(domainSpec);
   if (ctx.fiber.uid === null) { await domain.close(); return; }
+  const books = createBooks(spec => ctx.storageDomain.open(spec));
+  ctx.effect(() => () => books.close());
   let service;
   const media = createMediaService(ctx, {
     saveAsset: asset => service.saveAsset(asset),
@@ -75,7 +82,25 @@ export async function apply(ctx) {
         // This user intent marker is admitted only on the authenticated UI path.
         // Tools cannot pass it into the service's authority argument.
         const { userAction, ...payload } = incoming && typeof incoming === 'object' && !Array.isArray(incoming) ? incoming : {};
-        result = { ok: true, value: await service.operate(payload, { caller: 'ui', userAction: userAction === true, signal: request.signal }) };
+        let value;
+        if (payload.action === 'cover.ideas' || payload.action === 'series.plan') {
+          if (userAction !== true) throw new Error('请在编辑器手动发起策划');
+          const signal = AbortSignal.any([request.signal, service.connectionAbort.signal]);
+          const settings = service.settings();
+          const planner = payload.action === 'series.plan' ? planSeries : planCovers;
+          value = await planner(payload, options => service.ai._runPlainText({ ...options, settings }), signal);
+        } else if (payload.action === 'books.assist' || payload.action === 'books.interview' || payload.action === 'books.plan') {
+          if (userAction !== true) throw new Error('请在写书界面手动发起 AI 请求');
+          const signal = AbortSignal.any([request.signal, service.connectionAbort.signal]);
+          const settings = service.settings();
+          const assist = payload.action === 'books.interview' ? interviewBook : payload.action === 'books.plan' ? planBook : assistBook;
+          value = await assist(payload, options => service.ai._runPlainText({ ...options, settings }), signal);
+        } else if (typeof payload.action === 'string' && payload.action.startsWith('books.')) {
+          value = await books.run(payload);
+        } else {
+          value = await service.operate(payload, { caller: 'ui', userAction: userAction === true, signal: request.signal });
+        }
+        result = { ok: true, value };
       } catch (error) {
         result = { ok: false, error: { code: error.code ?? 'storage-error', message: error.message ?? String(error), details: {} } };
       }

@@ -1,11 +1,14 @@
+import { createSmartShelf } from './smart-shelf.js';
+import { coverPalettes, coverDimensions, drawCoverLayout } from './cover-layout.js';
 import { packWorkspace, unpackWorkspace } from './workspace-zip.js';
-import { createAtelier, createQuickFind } from './atelier-client.js';
+import { createQuickFind } from './quick-find.js';
+import { createAtelier } from './atelier-client.js';
 import { createOrganizer, reviewedEdit, memoryContext } from './organizer.js';
 import { createStudioDesk, editComposer, deskAccounts } from './studio-desk.js';
 import { inkLandscape } from './atelier.js';
 import { canCleanRun, protectRunOutput } from './run-cleanup.js';
 import { createNovelPanel, novelComputeProgress, novelFormatElapsed, novelCountMatches, novelReplaceText } from './novel-client.js';
-import { createStudioModel, humanizeRpcError, isImageRun, imageResultPages, pendingImageRun, writingBlocked, writingNeedsReview, retryRunInput, resolveResumeStep, groupWritingDiagnostics, writingDiagnosticCounts, writingAdoptionReasons, writingRevisionComparison, settingsDraft, wechatSettingsDraft, settingsEqual, validateConnectionSettings, catalogRoute, connectionCheckCurrent, resetSettingsPassword, resetWechatSecret, wechatSecretForAppId, normalizedImageEndpoint, passwordForEndpoint, imageConfigStatus, validateNewSettingsPassword, validateNewWechatSecret, noteProgressMetrics, libraryStats, taskStats, formatCopyText, createBlankPage, moveNotePage, parsePreviewLines, extractPaletteSwatches, bodyRhythmMetrics, pageDensityMetrics, formatBodyParagraphs, splitBodyToPages, buildDraftFromUserCopy, ARTICLE_DECONSTRUCT_FORMATS, CONTENT_HOOK_LENSES, analyzeSourceArticle, buildArticleDeconstructRequest, reorderNotePages, editorialRadarGeometry, inspirationRadarGeometry, enhanceCreativeBrief, TEXT_MODEL_PRESETS, REASONING_EFFORT_OPTIONS, IMAGE_ENDPOINT_PRESETS, AGENT_PROVIDER_TEMPLATES, LAYOUT_GROUPS, AI_ART_BOOSTERS, MODEL_COMBO_PRESETS, matchImageEndpointPreset, mergeTextProviders, groupModelsByVendor, classifyTaskHealth, aggregateGlobalTaskHealth, formatDurationCompact, modelLatencyKey, formatLatencyMs, isFavoriteModel, summarizeProviderLatency, findFastestOnlineModel, formatProviderModelDisplay, ACCOUNT_STARTER_PRESETS, WECHAT_ACCOUNT_STARTER_PRESETS, buildFixInstructionFromCheck, buildFixInstructionFromReport, candidateDeltaMetrics, extractSuggestedTopics, STUDIO_SLASH_COMMANDS, parseStudioCommand, noteToMarkdown, parseMarkdownImport, buildWorkspaceBackup, parseWorkspaceBackup, INSPIRATION_TRACKS, INSPIRATION_MATRIX, INSPIRATION_DECK, buildRemixBrief, rollCreativeSpark, XHS_CONTENT_FUNNELS, XHS_HOTSPOT_ANGLES, normalizeIdeaBankItem, topicCardToIdeaItem, findSimilarPublishedNote, computeIdeaBankMetrics, explodeTopicToMatrix, buildInfiniteXhsTopicPrompt, buildXhsFromHotspotsBrief, buildNoteMultiplicationIdeas, planWeeklySlots, scanPlatformRisks, buildRiskFixInstruction, publishReadinessChecklist, OPENING_HOOK_PATTERNS, CLOSING_CTA_SNIPPETS, firstScreenPreview, enhanceXiaohongshuBody, REPURPOSE_PLATFORMS, adaptNoteForPlatform, buildRepurposePrompt, MATERIAL_CATEGORIES, DEFAULT_MATERIALS, readLocalVault, writeLocalVault, extractNoteTemplate, buildMonthCalendar, buildCalendarIcs, INLINE_EDIT_MODES, buildInlineEditInstruction, deconstructReferencePost, buildDeconstructPrompt, accountContentAnalytics, splitLongContentToSeries, buildSeriesPrompt, pickCoverLabStyles, recommendCoverStyle, RECOMMENDED_PUBLISH_SLOTS, analyzeXiaohongshuSeo, buildCommentOpsKit, buildCommentOpsPrompt, analyzePostMetrics, buildDerivativeBrief, buildAccountWinningMemory, analyzeVoiceSamplesLocal, recallRelevantMaterials, formatRecalledMaterialsBlock, buildOmniChannelPackage, buildOmniAiRefinementPrompt, buildSpokenStoryboardMarkdown, parseAnalyticsText, diagnoseNotePerformance, buildAccountAttributionReport, XHS_TEXT_LAYOUTS, resolveXhsTextLayout, formatXiaohongshuBodyByLayout, getTextLayoutPromptHint } from './model.js';
+import { createStudioModel, humanizeRpcError, isImageRun, imageResultPages, pendingImageRun, writingBlocked, writingNeedsReview, retryRunInput, resolveResumeStep, groupWritingDiagnostics, writingDiagnosticCounts, writingAdoptionReasons, writingRevisionComparison, settingsDraft, wechatSettingsDraft, settingsEqual, validateConnectionSettings, catalogRoute, connectionCheckCurrent, resetSettingsPassword, resetWechatSecret, wechatSecretForAppId, normalizedImageEndpoint, passwordForEndpoint, imageConfigStatus, validateNewSettingsPassword, validateNewWechatSecret, noteProgressMetrics, libraryStats, taskQueueView, formatCopyText, coverIdeaDraft, createBlankPage, moveNotePage, parsePreviewLines, extractPaletteSwatches, bodyRhythmMetrics, pageDensityMetrics, formatBodyParagraphs, splitBodyToPages, buildDraftFromUserCopy, ARTICLE_DECONSTRUCT_FORMATS, CONTENT_HOOK_LENSES, analyzeSourceArticle, buildArticleDeconstructRequest, reorderNotePages, editorialRadarGeometry, inspirationRadarGeometry, enhanceCreativeBrief, TEXT_MODEL_PRESETS, REASONING_EFFORT_OPTIONS, IMAGE_ENDPOINT_PRESETS, AGENT_PROVIDER_TEMPLATES, LAYOUT_GROUPS, AI_ART_BOOSTERS, MODEL_COMBO_PRESETS, matchImageEndpointPreset, mergeTextProviders, groupModelsByVendor, classifyTaskHealth, aggregateGlobalTaskHealth, formatDurationCompact, modelLatencyKey, formatLatencyMs, isFavoriteModel, summarizeProviderLatency, findFastestOnlineModel, formatProviderModelDisplay, ACCOUNT_STARTER_PRESETS, WECHAT_ACCOUNT_STARTER_PRESETS, buildFixInstructionFromCheck, buildFixInstructionFromReport, candidateDeltaMetrics, extractSuggestedTopics, STUDIO_SLASH_COMMANDS, parseStudioCommand, noteToMarkdown, parseMarkdownImport, buildWorkspaceBackup, parseWorkspaceBackup, INSPIRATION_TRACKS, INSPIRATION_MATRIX, INSPIRATION_DECK, buildRemixBrief, rollCreativeSpark, XHS_CONTENT_FUNNELS, XHS_HOTSPOT_ANGLES, normalizeIdeaBankItem, topicCardToIdeaItem, findSimilarPublishedNote, computeIdeaBankMetrics, explodeTopicToMatrix, buildInfiniteXhsTopicPrompt, buildXhsFromHotspotsBrief, buildNoteMultiplicationIdeas, planWeeklySlots, scanPlatformRisks, buildRiskFixInstruction, publishReadinessChecklist, OPENING_HOOK_PATTERNS, CLOSING_CTA_SNIPPETS, firstScreenPreview, enhanceXiaohongshuBody, REPURPOSE_PLATFORMS, adaptNoteForPlatform, buildRepurposePrompt, MATERIAL_CATEGORIES, DEFAULT_MATERIALS, readLocalVault, writeLocalVault, extractNoteTemplate, buildMonthCalendar, buildCalendarIcs, INLINE_EDIT_MODES, buildInlineEditInstruction, deconstructReferencePost, buildDeconstructPrompt, accountContentAnalytics, splitLongContentToSeries, buildSeriesPrompt, pickCoverLabStyles, recommendCoverStyle, RECOMMENDED_PUBLISH_SLOTS, analyzeXiaohongshuSeo, buildCommentOpsKit, buildCommentOpsPrompt, analyzePostMetrics, buildDerivativeBrief, buildAccountWinningMemory, analyzeVoiceSamplesLocal, recallRelevantMaterials, formatRecalledMaterialsBlock, buildOmniChannelPackage, buildOmniAiRefinementPrompt, buildSpokenStoryboardMarkdown, parseAnalyticsText, diagnoseNotePerformance, buildAccountAttributionReport, XHS_TEXT_LAYOUTS, resolveXhsTextLayout, formatXiaohongshuBodyByLayout, getTextLayoutPromptHint } from './model.js';
 import { dictionaries } from './locales.js';
 import { EDITORIAL_TEMPLATE, NATIVE_TEMPLATE, HYBRID_TEMPLATE, PHOTO_STYLES, VISUAL_ROLES, VISUAL_STRATEGIES, inferVisualRole, auditSlideBodyEcho, isEditorialDesign, isNativeDesign, isHybridDesign, isBespokeDesign, pageNeedsAiArt, nativeLayout, hasFinishedPages, defaultEditorialDesign, defaultWeChatDesign, defaultVisualDesign, VISUAL_STYLES, resolveVisualStyle, applyVisualStyle, ASPECT_RATIOS, aspectDimensions, isCustomPalette, resolveDesignPalette, resolveWeChatFigurePalette, resolveWeChatPageRatio, splitMarkedSegments, parseChartSeries, parseDonutSeries, parseTimelineItems, parseFlowSteps, parseMultiStats, parseQuoteCard, sanitizeSceneSvg, svgToDataUrl } from './visual.js';
 import { isFinishedPage, selectRenderPages } from './visual.js';
@@ -645,6 +648,7 @@ function Icon({ kind = 'studio', size = 18 }) {
     review: 'M9 3H4v18h16V8l-5-5H9Zm5 0v6h6M8 15l3 3 5-6',
     design: 'M3 3h18v18H3V3Zm0 6h18M9 9v12',
     text: 'M4 5h16M12 5v15M8 20h8',
+    manuscript: 'M6 3h12a2 2 0 0 1 2 2v16H6a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2Zm-2 16q0-2 2-2h14M8 3v14m4-9h4',
     book: 'M12 6C9 4 6 4 3 5v14c3-1 6-1 9 1 3-2 6-2 9-1V5c-3-1-6-1-9 1Zm0 0v14',
     download: 'M12 3v12m-5-5 5 5 5-5M4 16v5h16v-5',
     clock: 'M12 7v5l3 2M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18Z',
@@ -2619,6 +2623,10 @@ function Candidate({ run, state, model, t, onTopic, onNewRun, onFixSuggestion, o
       h('summary', null, t('studioRunLog')),
       !activeRun(run) && runProgress,
       runPromptCard),
+    taskInspector && run.stage === 'images' && ['failed','interrupted','cancelled'].includes(run.status)
+      && run.noteId && h('div', { className: c('retry-actions') },
+        h(Button, { disabled: busy || !detailLoaded || !fullRun.input, onClick: () => onNewRun(fullRun) },
+          h(Icon, { kind: 'refresh', size: 14 }), t('taskRetryImages'))),
     ['failed', 'interrupted', 'cancelled'].includes(run.status) && run.stage !== 'images' && (() => {
       const resumeStep = resolveResumeStep(run);
       const resumeStepLabel = resumeStep ? t(writingStepKeys[resumeStep] || resumeStep) : '';
@@ -6102,13 +6110,14 @@ function extractDocHeadings(body) {
 }
 
 const QuickFind = createQuickFind(React, {c,Icon,RootModalPortal});
+const SmartShelf = createSmartShelf(React,{RootModalPortal,readLocalVault,c,Icon});
 const AtelierPanel = createAtelier(React, { c, Icon, RootModalPortal, readLocalVault, analyzeVoiceSamplesLocal, downloadTextFile });
 const Organizer = createOrganizer(React,{ c, Icon, RootModalPortal, readLocalVault });
 const Desk = createStudioDesk(React,{ c, Icon, assetUrl, inkLandscape, useIndex:Organizer.useIndex });
 
 function DualPaneStudio({
-  composerCache = {}, setComposerCache, lastFill = {}, onHome, focused, toggleFocus,
-  showDesk = false, setShowDesk, recoveryStatus, session, backLabel='deskBack',
+  toolRequest, composerCache = {}, setComposerCache, lastFill = {}, onHome, focused, toggleFocus,
+  showDesk = false, setShowDesk, recoveryStatus, session:sharedSession, backLabel='deskBack',
   platform = 'xiaohongshu', onSwitchPlatform = null, entry = null, state, model, t,
   accountId = '', setAccountId = null, pendingTurns = [], setPendingTurns = null, creationEpoch = 0,
   onSelectNote = null, onBlank = null, onSettings = null, onOpenLibrary = null, onOpenTasks = null, onNotify = null,
@@ -6119,6 +6128,8 @@ function DualPaneStudio({
   onFixSuggestion = null, onFillCopilot = null, onBrainstormHooks = null, onStartDerivative = null, onEditRunInComposer = null,
   chatLog = [], setChatLog = null, dualFillSeq = null, onNewCreation = null, onSelectRun = null, onAdoptRun = null,
 }) {
+  const localSession=useRef({});
+  const session=sharedSession||localSession;
   const note = entry?.note || null;
   const effectivePlatform = note?.platform || platform || 'xiaohongshu';
   const isWeChat = effectivePlatform === 'wechat';
@@ -6142,6 +6153,7 @@ function DualPaneStudio({
   const urlInput = buffer.url || '';
   const setUrlInput = url => updateBuffer(prev => ({url: typeof url === 'function' ? url(prev.url || '') : url}));
   const [atelier, setAtelier] = useState('');
+  const [shelfClip,setShelfClip]=useState('');
   const [aiPaneTab, setAiPaneTab] = useState('chat');
   const [attachOpen, setAttachOpen] = useState(false);
   const [platformMenuOpen, setPlatformMenuOpen] = useState(false);
@@ -6162,8 +6174,10 @@ function DualPaneStudio({
   }, [modelMenuOpen]);
   const [recentMenuOpen, setRecentMenuOpen] = useState(false);
   const [styleMenuOpen, setStyleMenuOpen] = useState(false);
+  const [coverSource, setCoverSource] = useState(null);
   const [infoOpen, setInfoOpen] = useState(false);
   const [xhsDraftOpen, setXhsDraftOpen] = useState(false);
+  const [formatOpen,setFormatOpen]=useState(false);
   const [chatCollapsed, setChatCollapsed] = useState(false);
   useEffect(() => {
     if (!dualFillSeq?.seq || dualFillSeq.seq===lastFill.current) return;
@@ -6212,7 +6226,7 @@ function DualPaneStudio({
   const setSources = value => updateBuffer(prev=>({sources:typeof value==='function'?value(prev.sources || []):value}));
   const setMaterialsText = materials => updateBuffer({materials});
   const [selectionText, setSelectionText] = useState('');
-  const [workTab, setWorkTab] = useState('prose');
+  const [workTab, setWorkTab] = useState(()=>session.current.editors?.[attachmentKey]?.tab||'prose');
   const [previewMode, setPreviewMode] = useState('desktop');
   const [mobilePane, setMobilePane] = useState('work');
   const [proseModalMode, setProseModalMode] = useState(null);
@@ -6259,14 +6273,15 @@ function DualPaneStudio({
     setPlatformMenuOpen(false);
     setModelMenuOpen(false);
     setWorksDeleteId(null);
+    setCoverSource(null);
     setInfoOpen(false);
     setMobilePane('work');
     setAiPaneTab('chat');
-    setWorkTab('prose');
-    setPreviewMode('desktop');
-    if (docScrollRef.current) docScrollRef.current.scrollTop = 0;
+    const savedView=session.current.editors?.[attachmentKey];
+    setWorkTab(savedView?.tab||'prose');
+    setPreviewMode(savedView?.preview||'desktop');
     setAttachOpen(false);
-    setAtelier('');
+    setAtelier('');setShelfClip('');
     if (!note) setChatCollapsed(false);
     setProseFindOpen(false);
   }, [attachmentKey]);
@@ -6385,6 +6400,33 @@ function DualPaneStudio({
   const {options: platformAccounts, account} = deskAccounts(state.accounts, effectivePlatform, note, accountId);
   const memory = Organizer.useMemory(account,effectivePlatform);
   const [remember,setRemember] = useState(false);
+  useModalLayoutEffect(()=>{
+    if(!note)return;
+    const editors=session.current.editors??={};
+    const editor=editors[attachmentKey]??={};
+    const node=docScrollRef.current,body=bodyTextareaRef.current;
+    const top=editor[workTab]||0,inner=editor.bodyTop||0;
+    const frame=requestAnimationFrame(()=>{
+      if(node)node.scrollTop=top;
+      if(body&&workTab==='prose')body.scrollTop=inner;
+    });
+    return ()=>{
+      cancelAnimationFrame(frame);
+      editor.tab=workTab;editor.preview=previewMode;
+      if(node)editor[workTab]=node.scrollTop;
+      if(body&&workTab==='prose')editor.bodyTop=body.scrollTop;
+    };
+  },[attachmentKey,workTab,previewMode]);
+  useEffect(()=>{
+    if(!toolRequest||session.current.consumedTool===toolRequest||state.selectedId&&!note)return;
+    session.current.consumedTool=toolRequest;
+    const {tool}=toolRequest;
+    setExportMenuOpen(false);setModelMenuOpen(false);
+    if(tool==='memory')setRemember(true);
+    else if(tool==='cover'&&note?.body?.trim())setCoverSource(note);
+    else if(tool==='info'&&note)setInfoOpen(true);
+    else if(['series','shelf','style','compare'].includes(tool))setAtelier(tool);
+  },[toolRequest,attachmentKey]);
   const [review,setReview] = useState(null);
   const allRecentNotes = [...state.notes].sort((a, b) => (Date.parse(b.updatedAt) || 0) - (Date.parse(a.updatedAt) || 0)).slice(0, 8);
   const railQueryNorm = worksQuery.trim().toLowerCase();
@@ -6634,6 +6676,15 @@ function DualPaneStudio({
     ...list.filter(s => s.ok && s.content).map(s => `【参考来源：${s.title || s.url} (${s.url})】\n${s.content}`),
     materialsText.trim(),
   ].filter(Boolean).join('\n\n').slice(0, 60000);
+
+  const attachFromShelf = text => {
+    const joined = [materialsText,text].filter(Boolean).join('\n\n');
+    const total = formatMaterials(sources).length + text.length + 2;
+    if (total>60000 || joined.length>60000 || memoryContext(memory.record,'').length+total+2>60000) return false;
+    setMaterialsText(joined);
+    setChatCollapsed(false); setMobilePane('chat'); setAiPaneTab('chat'); setAttachOpen(true);
+    return true;
+  };
 
   const sendMessage = async (rawOverride = null, { modeOverride = null } = {}) => {
     const raw = String(rawOverride !== null ? rawOverride : inputText).trim();
@@ -7037,6 +7088,7 @@ function DualPaneStudio({
               note.idea && h('p', null, note.idea)),
             h('div', { className: c('quick-stage-box') },
               h('small', null, t('quickStagesLabel')),
+              h(Button,{small:true,subtle:true,onClick:()=>setAtelier('style')},h(Icon,{kind:'studio',size:13}),t('qaStyle')),
               h('div', { className: c('quick-stage-grid') },
                 h(Button, { small: true, subtle: true, disabled: state.pending.start, onClick: () => void onExecuteSlash?.('/draft') }, h(Icon, { kind: 'text', size: 13 }), t('aiDraft')),
                 h(Button, { small: true, subtle: true, disabled: state.pending.start, onClick: () => void onExecuteSlash?.('/design') }, h(Icon, { kind: 'design', size: 13 }), t('aiDesign')),
@@ -7316,9 +7368,14 @@ function DualPaneStudio({
             }
           },
         }),
+        !attachOpen && !busy && h(SmartShelf,{
+          key:attachmentKey+':'+memory.id,t,accountId:account?.id,attached:materialsText,body:note?.body||'',busy,
+          brief:[inputText.trim().slice(0,150),selectionText.trim().slice(0,110),note?.title?.slice(0,75),
+            !selectionText && !inputText.trim() ? note?.body?.slice(-130) : ''].filter(Boolean).join(' '),
+          attach:attachFromShelf,openShelf:()=>setAtelier('shelf')}),
         !startEmpty && h('div',{className:c('org-controls')},
           h(Desk.Mode,{t,value:chatMode,choose:setChatMode,disabled:busy}),
-          h('button',{type:'button','aria-pressed':!!memory.record.enabled,onClick:()=>setRemember(true)},t('orgMemory'))),
+          h('button',{type:'button',title:t('orgMemory'),'aria-label':t('orgMemory'),'aria-pressed':!!(memory.record.enabled||memory.record.voice?.enabled),onClick:()=>setRemember(true)},h(Icon,{kind:'bookmark',size:15}))),
         !startEmpty && recoveryStatus && (inputText||attachHasContent) && h('small',null,t(recoveryStatus)),
         h('div', { className: c('dual-composer-foot') },
           h('div', { className: c('dual-composer-tools') },
@@ -7331,7 +7388,7 @@ function DualPaneStudio({
               title: t('dualAttachBtn'),
               onClick: () => setAttachOpen(v => !v),
             }, h(Icon, { kind: 'paperclip', size: 15 }), sources.length > 0 && h('span', { className: c('dual-attach-count') }, sources.length)),
-            !startEmpty && h('button',{type:'button',className:c('dual-composer-icon-btn'),title:t('qaTools'),'aria-label':t('qaTools'),
+            !startEmpty && h('button',{type:'button',className:c('dual-composer-icon-btn'),title:t('qaShelf'),'aria-label':t('qaShelf'),
               onClick:()=>setAtelier('shelf')},h(Icon,{kind:'book',size:16})),
             !note && h('button', {
               type: 'button',
@@ -7581,11 +7638,12 @@ function DualPaneStudio({
       h('div',{className:c('desk-quick')},
         h('button',{type:'button','aria-expanded':attachOpen,onClick:()=>{setAttachOpen(!attachOpen);requestAnimationFrame(()=>urlInputRef.current?.focus());}},
           h(Icon,{kind:'paperclip',size:14}),t('deskLink'),liveSearch && h(Icon,{kind:'orbit',size:14})),
-        h('button',{type:'button','aria-pressed':!!memory.record.enabled,onClick:()=>setRemember(true)},h(Icon,{kind:'bookmark',size:14}),t('orgMemory')),
+        h('button',{type:'button','aria-pressed':!!(memory.record.enabled||memory.record.voice?.enabled),onClick:()=>setRemember(true)},h(Icon,{kind:'bookmark',size:14}),t('orgMemory')),
         onBlank && h('button',{type:'button',disabled:!!state.pending.create,onClick:onBlank},
           h(Icon,{kind:'text',size:14}),t('deskBlank')),h('small',null,t(recoveryStatus && (inputText||attachHasContent) ? recoveryStatus : 'deskSendHelp'))),
       h(Desk.ToolStrip,{t,open:setAtelier}),
       h(Desk.Recents,{t,posts:[...state.notes].sort((a,b)=>Date.parse(b.updatedAt)-Date.parse(a.updatedAt)),
+        runs:state.runs,details:state.runDetails,openTasks:onOpenTasks,stageLabel:stage=>t(stageKey[stage]||stage),
         session,open:onSelectNote,showAll:onOpenLibrary,formatDate:formatRailDate,isRunning:isNoteRunning})));
 
   const workPane = note && h('section', { key: 'work', className: c('dual-work-pane') + (mobilePane !== 'work' ? ' ' + c('dual-hidden-mobile') : '') },
@@ -7664,6 +7722,9 @@ function DualPaneStudio({
               },
             }, h(Icon, { kind: 'download', size: 14 }), t('dualDeliveryExportMd')),
             h('div', { className: c('topbar-more-divider') }),
+            note.body?.trim() && h('button', {
+              type:'button', className:c('topbar-more-item'), onClick:()=>{ setExportMenuOpen(false); setCoverSource(note); },
+            },h(Icon,{kind:'spark',size:14}),t('coverPlanner')),
             note.body?.trim() && onConvertPlatform && h('button', {
               type: 'button', className: c('topbar-more-item'), disabled: !!state.pending.create,
               onClick: () => { setExportMenuOpen(false); void onConvertPlatform(note); },
@@ -7752,7 +7813,7 @@ function DualPaneStudio({
 
               workTab === 'prose'
                 ? h('article', { className: c('dual-doc-sheet') },
-                    h('div', { className: c('dual-doc-channel') },
+                    h('div', { className: c('dual-doc-channel'),'data-open':formatOpen||!isWeChat },
                       h('div', { className: c('dual-doc-channel-left') },
                         account && h('span', { className: c('dual-doc-channel-badge') }, account.name),
                         h('span', { className: c('dual-doc-chars') },
@@ -7760,6 +7821,7 @@ function DualPaneStudio({
                           docCharCount > 0 ? ` · ${t('dualReadMinutes', { min: readMinutes })}` : '',
                           notePages.length > 0 ? ` · ${t('pagesCount', { count: notePages.length })}` : '')),
                       h('div', { className: c('actions') },
+                        isWeChat&&h('button',{type:'button',className:c('qa-format'),'aria-expanded':formatOpen,onClick:()=>setFormatOpen(v=>!v)},t('qaFormat')),
                         h('button', {
                           type: 'button',
                           className: c('studio-info-btn'),
@@ -7796,6 +7858,14 @@ function DualPaneStudio({
                     selectionText && h('div', { className: c('dual-sel-toolbar'), role: 'toolbar' },
                       h('button',{type:'button',className:c('dual-sel-btn'),disabled:busy,onClick:()=>void previewSelection(t('orgPolishPrompt'))},t('orgPolish')),
                       h('button',{type:'button',className:c('dual-sel-btn'),onClick:()=>setRemember(true)},t('orgMemory')),
+                      h('button',{type:'button',className:c('dual-sel-btn'),disabled:selectionText.length>60000,
+                        onClick:()=>{
+                          const el=bodyTextareaRef.current;
+                          const clip=el?.value.slice(el.selectionStart,el.selectionEnd);
+                          const zh=t('platformXhs')==='小红书';
+                          if(!clip?.trim()||clip.length>60000)return onNotify?.(zh?'请选择 1 至 60000 字。':'Select up to 60,000 characters.','warn');
+                          setShelfClip(clip);setAtelier('shelf');
+                        }},t('platformXhs')==='小红书'?'收藏选段':'Save excerpt'),
                       h('span', { className: c('dual-sel-count') }, t('dualSelBarLabel', { count: selectionText.length })),
                       h('button', { type: 'button', className: c('dual-sel-btn') + ' ' + c('dual-sel-primary'), onClick: openChat }, h(Icon, { kind: 'spark', size: 12 }), t('dualSelRewrite')),
                       h('button', { type: 'button', className: c('dual-sel-btn'), disabled: busy, onClick: () => void previewSelection(t('dualSelShortenPrompt')) }, t('dualSelShorten')),
@@ -7809,10 +7879,10 @@ function DualPaneStudio({
                       h('button', { type: 'button', className: c('dual-sel-btn'), onClick: () => applySelectionFormat('quote'), title: 'Quote' }, '“'),
                       h('button', { type: 'button', className: c('dual-sel-btn'), 'aria-label': t('close'), onClick: () => { setSelectionText(''); selectionRangeRef.current = null; } }, '×')),
 
-                    isWeChat && h('div', { className: c('wc-rich-toolbar'), role: 'toolbar', 'aria-label': t('wcToolbarColorLabel') },
+                    isWeChat && h('div', { className: c('wc-rich-toolbar'),'data-open':formatOpen, role: 'toolbar', 'aria-label': t('wcToolbarColorLabel') },
                       h('div', { className: c('wc-rich-group') },
                         ...[['bold', 'B', 'mdBoldBtn'], ['hl', '==', 'mdHlBtn'], ['ul', 'U', 'wcFmtUnderline'], ['strike', 'S', 'wcFmtStrike'], ['tag', 'Tag', 'wcFmtTag'], ['big', 'A+', 'wcFmtBig']].map(([k, txt, lbl]) =>
-                          h('button', { type: 'button', key: k, className: c('wc-rich-btn'), title: t(lbl), onClick: () => insertWeChatSyntax(k) }, txt))),
+                          h('button', { type: 'button', key: k, className: c('wc-rich-btn'),'aria-label':t(lbl), title: t(lbl), onClick: () => insertWeChatSyntax(k) }, txt))),
                       h('span', { className: c('wc-rich-sep'), 'aria-hidden': true }),
                       h('details', { className: c('org-colors') },
                         h('summary',null,t('orgColors')),
@@ -8327,6 +8397,7 @@ function DualPaneStudio({
                   h('h2', null, t('studioWorkInfo')),
                   h(Button, { small: true, subtle: true, 'aria-label': t('close'), onClick: () => setInfoOpen(false) }, h(Icon, { kind: 'close', size: 15 }))),
                 h('div', { className: c('studio-info-fields') },
+                  note.body?.trim() && h(Button,{small:true,onClick:()=>{setInfoOpen(false);setCoverSource(note);}},h(Icon,{kind:'spark',size:14}),t('coverPlanner')),
                   Array.isArray(note.titles) && note.titles.length > 0 && h('div', { className: c('dual-alt-titles') },
                     h('small', null, t('dualAltTitlesLabel')),
                     ...note.titles.slice(0, 4).map((altTitle, aIdx) => h('button', {
@@ -8481,7 +8552,15 @@ function DualPaneStudio({
   },
     remember && h(Organizer.Memory,{key:memory.id,t,account,platform:effectivePlatform,memory,selection:selectionText,learn:()=>analyzeVoiceSamplesLocal([note?.body||'']).promptRule,canLearn:note?.body?.trim().length>=40,close:()=>setRemember(false)}),
     review && note && h(Organizer.Review,{t,edit:review,accept:acceptSelection,close:()=>setReview(null)}),
-    h(AtelierPanel,{pane:atelier,open:setAtelier,close:()=>setAtelier(''),t,note,state,model,input:inputText,account,platform:effectivePlatform,
+    coverSource && h(CoverIdeas,{note:coverSource,model,t,applied:()=>{
+      setCoverSource(null);
+      onNotify?.(t('platformXhs')==='小红书'?'已应用封面，可从版本历史恢复。':'Cover applied. Previous version saved.');
+    },close:()=>setCoverSource(null),finish:draft=>{
+      setCoverSource(null);
+      onSelectNote(draft.id);
+      onNotify?.(t('coverDraftSaved'));
+    }}),
+    h(AtelierPanel,{clip:shelfClip,memory,onOpenNote:onSelectNote,pane:atelier,open:setAtelier,close:()=>{setShelfClip('');setAtelier('');},t,note,state,model,input:inputText,account,platform:effectivePlatform,
       onPrompt:text=>{
         const next=[inputText,text].filter(Boolean).join('\n\n');
         if (next.length>50000) return false;
@@ -8489,12 +8568,7 @@ function DualPaneStudio({
         requestAnimationFrame(()=>chatInputRef.current?.focus());
         return true;
       },
-      onAttach:text=>{
-        if (formatMaterials(sources).length + text.length + 2 > 60000) return false;
-        setMaterialsText([materialsText,text].filter(Boolean).join('\n\n'));
-        setChatCollapsed(false); setMobilePane('chat'); setAiPaneTab('chat'); setAttachOpen(true);
-        return true;
-      },
+      onAttach:attachFromShelf,
     }),
     note && h('div', { key: 'mobile', className: c('dual-mobile-switch'), role: 'group', 'aria-label': t('dualWorkHeading') },
       ...[
@@ -9132,6 +9206,9 @@ function Library({ session, activePlatform = 'xiaohongshu', state, model, t, onO
   const [editing,edit] = useState(null);
   const [folder,setFolder] = useState(saved.folder||'');
   const [stars,setStars] = useState(!!saved.stars);
+  const [extraOpen,showExtra]=useState(false);
+  const extraCount=Number(stars)+Number(!!folder)+Number(accountFilter!=='all');
+  const clearFilters=()=>{setQuery('');setStars(false);setFolder('');setAccountFilter('all');setPlatformFilter('all');setFilter('all');};
   const pageRef=useRef(null);
   useEffect(()=>{
     if(session)session.current.library={query,filter,platformFilter,accountFilter,sortBy,folder,stars};
@@ -9177,7 +9254,17 @@ function Library({ session, activePlatform = 'xiaohongshu', state, model, t, onO
       onNotify?.(t('importMarkdownFailed'), 'error');
     }
   };
-  const needle = query.trim().toLocaleLowerCase();
+  const needle = query.trim().toLowerCase();
+  const [hits,setHits]=useState(null);
+  useEffect(()=>{
+    if(!needle){setHits(null);return;}
+    let ignore=false;
+    const timer=setTimeout(async()=>{
+      try{const ids=await model.searchLibrary(needle);if(!ignore)setHits({needle,ids});}
+      catch{if(!ignore)setHits({needle,error:true});}
+    },200);
+    return ()=>{ignore=true;clearTimeout(timer);};
+  },[needle,model,state.notes]);
   const scopedNotes = state.notes.filter(note => {
     const notePlat = note.platform === 'wechat' ? 'wechat' : 'xiaohongshu';
     const platMatch = platformFilter === 'all' ? true : notePlat === platformFilter;
@@ -9196,7 +9283,7 @@ function Library({ session, activePlatform = 'xiaohongshu', state, model, t, onO
     published: scopedNotes.filter(n => effectiveStatus(n) === 'published').length,
   };
   const notes = scopedNotes
-    .filter(note => (filter === 'all' || effectiveStatus(note) === filter) && (!needle || [note.title, note.excerpt, accountById.get(note.accountId), index.items[note.id]?.folder,...(index.items[note.id]?.tags||[])].some(v => (v || '').toLocaleLowerCase().includes(needle))))
+    .filter(note => (filter === 'all' || effectiveStatus(note) === filter) && (!needle || (hits?.needle===needle&&hits.ids?.has(note.id)) || [note.title, note.excerpt, state.drafts?.[note.id]?.note?.body, accountById.get(note.accountId), index.items[note.id]?.folder,...(index.items[note.id]?.tags||[])].some(v => (v || '').toLocaleLowerCase().includes(needle))))
     .sort((a, b) => sortBy === 'title' ? (a.title || '').localeCompare(b.title || '', 'zh-Hans') : sortBy === 'pages' ? (b.pageCount || 0) - (a.pageCount || 0) : String(b.updatedAt || '').localeCompare(String(a.updatedAt || '')));
   const statusItems = ['idea', 'writing', 'ready', 'uploaded', 'published'];
   const handleBatchStatus = async nextStatus => {
@@ -9342,10 +9429,6 @@ function Library({ session, activePlatform = 'xiaohongshu', state, model, t, onO
           onClick: () => setFilter(status),
         }, h('span', null, t(status)), h('strong', null, count)))),
       stats.total > 0 && h('div', { className: c('status-dist-bar') + ' ' + c('dist-tall'), 'aria-hidden': true }, ...statusItems.map(status => stats[status] > 0 && h('span', { key: status, className: c('dist-' + status), style: { flex: stats[status] } })))),
-      h('div',{className:c('org-controls')},
-        h('button',{type:'button','aria-pressed':stars,onClick:()=>setStars(!stars)},h(Icon,{kind:'bookmark',size:14}),t('orgFavorites')),
-        h('button',{type:'button','aria-pressed':!folder,onClick:()=>setFolder('')},t('orgFolders')),
-        ...folders.map(f=>h('button',{type:'button',key:f,'aria-pressed':folder===f,onClick:()=>setFolder(f)},f))),
     h('div', { className: c('library-tools') },
       h('div', { className: c('segmented-mini'), role: 'tablist', 'aria-label': t('accountPlatformLabel') },
         ...[
@@ -9353,19 +9436,35 @@ function Library({ session, activePlatform = 'xiaohongshu', state, model, t, onO
           ['xiaohongshu', 'platformXhs'],
           ['wechat', 'platformWechat'],
         ].map(([k, lbl]) => h('button', { type: 'button', key: k, role: 'tab', 'aria-selected': platformFilter === k, 'aria-pressed': platformFilter === k, onClick: () => setPlatformFilter(k) }, t(lbl)))),
-      h('input', { type: 'search', placeholder: t('search'), 'aria-label': t('search'), value: query, onChange: e => setQuery(e.target.value) }),
+      h('input', { type: 'search', maxLength:160,placeholder: t('search'), 'aria-label': t('search'), value: query, onChange: e => setQuery(e.target.value) }),
+      h('button',{className:c('qa-filter'),type:'button','aria-expanded':extraOpen,onClick:()=>showExtra(v=>!v)},t('qaFilters'),extraCount?' · '+extraCount:'',h(Icon,{kind:'down',size:13})),
+      h('select', { className: c('library-sort'),'aria-label':t('qaSort'), value: sortBy, onChange: e => setSortBy(e.target.value) },
+        h('option', { value: 'updated' }, t('sortUpdated')),
+        h('option', { value: 'title' }, t('sortTitle')),
+        h('option', { value: 'pages' }, t('sortPages'))),
+      h('select',{className:c('qa-view'),'aria-label':t('qaView'),value:view,onChange:e=>setView(e.target.value)},
+        ...[['gallery','studioGallery'],['wall','orgWall'],['list','studioCompactList']].map(([id,key])=>h('option',{key:id,value:id},t(key)))),
+      h('div', { className: c('segmented-mini'), role: 'group', 'aria-label': t('library') },
+        h('button', { type: 'button', 'aria-pressed': view==='gallery', onClick: () => setView('gallery') }, t('studioGallery')),
+        h('button',{type:'button','aria-pressed':view==='wall',onClick:()=>setView('wall')},t('orgWall')),
+        h('button', { type: 'button', 'aria-pressed': listView, onClick: () => setView('list') }, t('studioCompactList')))),
+    extraOpen&&h('div',{className:c('qa-more')},
+      h('button',{type:'button','aria-pressed':stars,onClick:()=>setStars(!stars)},h(Icon,{kind:'bookmark',size:14}),t('orgFavorites')),
+      h('select',{'aria-label':t('orgFolders'),value:folder,onChange:e=>setFolder(e.target.value)},
+        h('option',{value:''},t('orgFolders')),...folders.map(f=>h('option',{key:f,value:f},f))),
       state.accounts.length > 0 && h('select', { className: c('library-sort'), 'aria-label': t('accountFilterAll'), value: accountFilter, onChange: e => setAccountFilter(e.target.value) },
         h('option', { value: 'all' }, t('accountFilterAll')),
         ...state.accounts.map(acct => h('option', { key: acct.id, value: acct.id }, acct.name)),
         h('option', { value: 'none' }, t('accountFilterUnassigned'))),
-      h('select', { className: c('library-sort'), value: sortBy, onChange: e => setSortBy(e.target.value) },
-        h('option', { value: 'updated' }, t('sortUpdated')),
-        h('option', { value: 'title' }, t('sortTitle')),
-        h('option', { value: 'pages' }, t('sortPages'))),
-      h('div', { className: c('segmented-mini'), role: 'group', 'aria-label': t('library') },
-        h('button', { type: 'button', 'aria-pressed': view==='gallery', onClick: () => setView('gallery') }, t('studioGallery')),
-        h('button',{type:'button','aria-pressed':view==='wall',onClick:()=>setView('wall')},t('orgWall')),
-        h('button', { type: 'button', 'aria-pressed': listView, onClick: () => setView('list') }, t('studioCompactList'))))),
+
+    ),
+    (extraCount>0||query||platformFilter!=='all'||filter!=='all')&&h('div',{className:c('qa-applied')},
+      needle&&hits?.needle!==needle&&h('span',{role:'status'},t('qaSearching')),
+      needle&&hits?.needle===needle&&hits.error&&h('span',{role:'alert'},t('qaPartial')),
+      !extraOpen&&stars&&h('span',null,t('orgFavorites')),
+      !extraOpen&&folder&&h('span',null,folder),
+      !extraOpen&&accountFilter!=='all'&&h('span',null,state.accounts.find(a=>a.id===accountFilter)?.name||t('accountFilterUnassigned')),
+      h('button',{type:'button',onClick:clearFilters},t('qaReset'),' ×'))),
     batchMode && h('div', { className: c('batch-bar') },
       h('div', { className: c('actions') },
         h('strong', null, t('batchSelectedCount', { count: selectedIds.length })),
@@ -9937,10 +10036,461 @@ function RunDeleteButton({ run, state, model, t, compact = false }) {
     }));
 }
 
-function Tasks({ state, model, t, onSelect, selected, onTopic, onNewRun, onFixSuggestion, onFillCopilot, onOpenNote, onOpenCreate = null, onOpenNovel = null, onNotify, onSaveIdeas, onEditRunInComposer = null }) {
+function CoverLayoutPreview({ options, wide, layout, heading, copy }) {
+  const ref = useRef(null);
+  useEffect(() => {
+    if (ref.current) drawCoverLayout(ref.current, wide, layout, heading, copy, options);
+  }, [wide, layout, heading, copy, options]);
+  return h('canvas', {ref, className:c('cover-layout'), 'aria-label':[heading,copy].join(' · '), role:'img'});
+}
+
+function CoverIdeas({ applied, note, model, t, close, finish }) {
+  const english = t('platformXhs') !== '小红书';
+  const tr = (zh, en) => (english ? en : zh);
+  const [direction, setDirection] = useState('');
+  const layouts=[tr('远山','Hills'),tr('星轨','Orbit'),tr('潮汐','Tide')];
+  const [generated, setGenerated] = useState(false);
+  const [ideas, setIdeas] = useState(() => {
+    const page = note.pages?.[0];
+    const shorten = (value, max) => {
+      const text = value.trim().replace(/^#{1,6}\s+/u,'').replace(/(==|\*\*|~~|__|\x60)(.+?)\1/gu,'$2').replace(/\s+/gu,' ');
+      if (text.length <= max) return text;
+      const part = text.slice(0,max-1).replace(/[\uD800-\uDBFF]$/u,'');
+      const stop = Math.max(part.lastIndexOf('。'),part.lastIndexOf('！'),part.lastIndexOf('？'));
+      return stop >= max/3 ? part.slice(0,stop+1) : part.replace(/[，,、：: ]+$/u,'')+'…';
+    };
+    const title = shorten(note.title?.trim() || page?.heading || note.body,120);
+    const subtitle = page?.copy || note.digest || note.body.trim().split(/\n/)[0];
+    const visuals = [
+      tr('暖白纸面，层叠远山和一轮朱红落日，留出文字空间','Warm paper, layered hills, vermilion sun, room for text'),
+      tr('深青色背景，金色星轨围绕一颗行星，留出文字空间','Deep teal with gold orbital lines, room for text'),
+      tr('浅灰绿背景，细线交织成潮汐曲线，留出文字空间','Pale sage and fine tidal curves, room for text'),
+    ];
+    return layouts.map((angle, layout) => ({
+      angle, layout, title, heading:shorten(page?.heading || title,60),
+      copy:shorten(subtitle,36), visual:visuals[layout],
+    }));
+  });
+  const [selected, choose] = useState(0);
+  const [busy, setBusy] = useState('');
+  const [error, report] = useState('');
+  const [edited, mark] = useState(false);
+  const [question, ask] = useState('');
+  const lock = useRef(false);
+  const pick = ideas[selected];
+  const wc = note.platform === 'wechat';
+  const heading = tr('AI 标题与封面', 'AI titles & covers');
+  const [savedLook, setSavedLook] = useState(null);
+  const options = pick.options || {};
+  const decodePhoto = async file => {
+    const bitmap=await createImageBitmap(file);
+    try {
+      const canvas=document.createElement('canvas');
+      const [width,height]=coverDimensions(wc);
+      canvas.width=width;
+      canvas.height=height;
+      const scale=Math.max(width/bitmap.width,height/bitmap.height);
+      const w=bitmap.width*scale, h=bitmap.height*scale;
+      canvas.getContext('2d').drawImage(bitmap,(width-w)/2,(height-h)/2,w,h);
+      return canvas;
+    } finally { bitmap.close(); }
+  };
+  useEffect(()=>{
+    const page=note.pages?.[0];
+    if (!page?.assetId) return;
+    let cancelled=false;
+    lock.current=true;
+    setBusy('read');
+    (async()=>{
+      try {
+        const saved=await model.readCover(note.id,page.assetId);
+        if (!saved.style || cancelled) return;
+        const {layout,...settings}=saved.style;
+        if (saved.background) {
+          const bytes=Uint8Array.from(atob(saved.background),ch=>ch.charCodeAt(0));
+          settings.photo=await decodePhoto(new Blob([bytes],{type:'image/png'}));
+          settings.reuse=true;
+        }
+        if (cancelled) return;
+        const look={layout,options:settings};
+        setSavedLook(look);
+        setIdeas(items=>items.map((item,i)=>i===layout
+          ? {...item,...look,heading:page.heading,copy:page.copy} : item));
+        choose(layout);
+      } catch {
+        if (!cancelled) report(tr('未能读取原封面样式，可重新排版。','Could not load saved style. You can create a new layout.'));
+      } finally {
+        if (!cancelled) {lock.current=false;setBusy('');}
+      }
+    })();
+    return ()=>{cancelled=true;};
+  },[note.id,note.pages?.[0]?.assetId]);
+  const customize = change => modify('options',{...options,...change});
+  const loadPhoto = async file => {
+    if (!file || lock.current) return;
+    lock.current=true;
+    setBusy('photo');
+    report('');
+    try {
+      if (!['image/jpeg','image/png','image/webp'].includes(file.type) || file.size>12*1024*1024) throw Error();
+      customize({photo:await decodePhoto(file),reuse:false});
+    } catch {
+      report(tr('请选择 12 MB 以内的 JPG、PNG 或 WebP 图片。','Choose a valid JPG, PNG or WebP up to 12 MB.'));
+    } finally {
+      lock.current=false;
+      setBusy('');
+    }
+  };
+  const renderPng = async () => {
+    const canvas=document.createElement('canvas');
+    drawCoverLayout(canvas,wc,pick.layout,pick.heading,pick.copy,options);
+    const png=await new Promise(resolve=>canvas.toBlob(resolve,'image/png'));
+    if (!png) throw Error(tr('封面生成失败','Could not render cover'));
+    return png;
+  };
+  const exportPng = async () => {
+    if (lock.current) return;
+    lock.current=true;
+    setBusy('png');
+    report('');
+    try {
+      const png=await renderPng();
+      downloadTextFile((pick.title.trim().slice(0,64)||'cover')+'-'+layouts[pick.layout]+'.png',png,'image/png');
+    } catch {
+      report(tr('导出失败，请重试。','Export failed. Try again.'));
+    } finally {lock.current=false;setBusy('');}
+  };
+  const valid = pick && ['title', 'heading', 'visual'].every((k) => pick[k].trim());
+  const modify = (key, value) => {
+    setIdeas(ideas.map((item, i) => (i === selected ? { ...item, [key]: value } : item)));
+    mark(true);
+    ask('');
+  };
+  const run = async (action) => {
+    if (lock.current) return;
+    if ((action === 'apply' || (edited && action !== 'save')) && question !== action) {
+      ask(action);
+      return;
+    }
+    ask('');
+    if (action === 'close') return close();
+    lock.current = true;
+    setBusy(action);
+    report('');
+    try {
+      if (action === 'apply') {
+        const png=await renderPng();
+        const {photo,reuse,...settings}=options;
+        let background;
+        if (photo && !reuse) {
+          const blob=await new Promise(resolve=>photo.toBlob(resolve,'image/png'));
+          if (!blob) throw Error(tr('背景图保存失败','Could not encode background'));
+          background=new Uint8Array(await blob.arrayBuffer());
+        }
+        const saved=await model.applyCover(note,pick.heading,pick.copy,new Uint8Array(await png.arrayBuffer()),
+          {layout:pick.layout,...settings},background,!!photo && reuse);
+        if (!saved) throw Error(tr('作品已变化或保存失败，请导出 PNG 后重新打开。','Post changed or save failed. Export PNG and reopen.'));
+        applied();
+      } else if (action === 'save') {
+        const draft = await model.importNoteDraft(coverIdeaDraft(note, pick, ideas), { select: false });
+        if (!draft) throw Error(tr('保存失败，方案仍在，可重试。', 'Save failed. Your ideas remain available.'));
+        finish(draft);
+      } else {
+        const result = await model.coverIdeas(note, direction, english);
+        setIdeas(result.ideas.map((item,layout)=>({...item,layout})));
+        setGenerated(true);
+        choose(0);
+        mark(false);
+      }
+    } catch (e) {
+      report(e.message || tr('请检查写作模型设置后重试。', 'Check the writing model settings.'));
+    } finally {
+      lock.current = false;
+      setBusy('');
+    }
+  };
+  const btn = (name, click, props = {}) =>
+    h('button', { type: 'button', onClick: click, disabled: !!busy, ...props }, name);
+  const edit = (name, key, max, rows) =>
+    h(
+      'label',
+      null,
+      name + ' · ' + pick[key].length,
+      h(rows ? 'textarea' : 'input', {
+        value: pick[key],
+        maxLength: max,
+        rows,
+        disabled: !!busy,
+        onChange: (e) => modify(key, e.target.value),
+      }),
+    );
+  return h(RootModalPortal, {
+    onEscape: () => run('close'),
+    render: () =>
+      h(
+        'div',
+        { className: c('modal-backdrop') },
+        h(
+          'section',
+          { className: c('qa-panel'), role: 'dialog', 'aria-modal': true, 'aria-label': heading },
+          h(
+            'header',
+            null,
+            h('strong', null, heading),
+            h('span', null, wc ? 'WECHAT  2.35 : 1' : 'XHS  3 : 4'),
+            btn(h(Icon, { kind: 'close', size: 16 }), () => run('close'), {
+              'aria-label': t('close'),
+              disabled: busy === 'save',
+            }),
+          ),
+          h(
+            'div',
+            { className: c('qa-body') },
+            h(
+              'section',
+              { className: c('adapt-editor') },
+              h('strong', null, note.title || t('untitled')),
+              h(
+                'small',
+                null,
+                tr(
+                  '将标题和正文交给写作模型，超过 12000 字时摘取开头、中段与结尾。每次生成可能计费，不自动生图。',
+                  'The writing model gets the title and text, sampled at start, middle and end above 12,000 characters. Generation may cost money. No images are generated.',
+                ),
+              ),
+              h(
+                'div',
+                { className: c('qa-line') },
+                h('input', {
+                  value: direction,
+                  onChange: (e) => setDirection(e.target.value),
+                  maxLength: 500,
+                  disabled: !!busy,
+                  'aria-label': tr('策划偏好', 'Preferences'),
+                  placeholder: tr('可选 · 目标读者、语气、画面偏好…', 'Audience, tone or visual preferences…'),
+                }),
+                btn(
+                  busy === 'generate'
+                    ? tr('策划中…', 'Working…')
+                    : generated
+                      ? tr('重新生成', 'Regenerate')
+                      : tr('生成三套方案', 'Generate 3 ideas'),
+                  () => run('generate'),
+                  { className: c('qa-primary') },
+                ),
+              ),
+              error && h('p', { role: 'alert' }, error),
+              busy==='read' ? h('small',null,tr('正在读取封面…','Loading cover…')) :
+              savedLook ? h('div',{className:c('qa-line')},
+                h('small',null,tr('已读取作品封面，可将原样式套用到任意方案。','Saved style available for any idea.')),
+                btn(tr('套用原样式','Use saved style'),()=>{
+                  setIdeas(items=>items.map((item,i)=>i===selected?{...item,...savedLook}:item));
+                  mark(true);
+                  ask('');
+                })) :
+              h('small',null,generated
+                ? tr('本地排版只预览标题与副文案，画面描述供后续 AI 生图。','Local layouts show the headline and subtitle only. Visual prompts are for later image generation.')
+                : tr('原稿排版 · 选一款即可编辑、导出，无需调用 AI。','Local layouts from your draft. Edit and export without AI.')),
+              pick &&
+                h(
+                  React.Fragment,
+                  null,
+                  h(
+                    'div',
+                    { className: c('cover-options') },
+                    ...ideas.map((item, i) =>
+                      btn(
+                        h(
+                          React.Fragment,
+                          null,
+                          h('small', null, '0' + (i + 1) + ' · ' + (generated ? item.angle : layouts[item.layout])),
+                          h(CoverLayoutPreview, {wide:wc,layout:item.layout,heading:item.heading,copy:item.copy,options:item.options}),
+                          h('strong', null, item.title),
+                          generated && h('small', null, item.visual),
+                        ),
+                        () => choose(i),
+                        { key: i, 'aria-pressed': selected === i },
+                      ),
+                    ),
+                  ),
+                  h('div',{className:c('qa-line')},
+                    h('select',{'aria-label':tr('封面排版','Layout'),value:pick.layout,disabled:!!busy,
+                      onChange:e=>modify('layout',Number(e.target.value))},
+                      ...layouts.map((label,i)=>h('option',{key:i,value:i},label))),
+                    btn(tr('导出 PNG','Export PNG')+' · '+coverDimensions(wc).join(' × '),exportPng,{disabled:!!busy||!pick.heading.trim()})),
+                  h('div',{className:c('cover-custom')},
+                    h('div',{className:c('qa-line')},
+                      ...[
+                        ['font',tr('字体','Font'),['','sans','serif','kai'],[tr('模板字体','Default font'),tr('黑体','Sans'),tr('宋体','Serif'),tr('楷体','Kai')]],
+                        ['align',tr('对齐','Align'),['left','center','right'],[tr('左对齐','Left'),tr('居中','Center'),tr('右对齐','Right')]]
+                      ].map(([key,label,values,labels])=>h('select',{key,'aria-label':label,disabled:!!busy,value:options[key]||values[0],
+                        onChange:e=>customize({[key]:e.target.value})},...values.map((v,i)=>h('option',{key:v,value:v},labels[i])))),
+                      ...['paper','ink','accent'].map((key,i)=>h('label',{key},[tr('底色','Paper'),tr('文字','Text'),tr('点缀','Accent')][i],
+                        h('input',{type:'color',disabled:!!busy,value:options[key]||coverPalettes[pick.layout][i],
+                          onChange:e=>customize({[key]:e.target.value})}))),
+                      btn(tr('重置样式','Reset style'),()=>modify('options',{}))),
+                    h('div',{className:c('qa-line')},
+                      h('label',{className:c('cover-upload')},options.photo?tr('更换背景','Change photo'):tr('本地背景图','Local photo'),
+                        h('input',{type:'file',disabled:!!busy,accept:'image/jpeg,image/png,image/webp',
+                          onChange:e=>{loadPhoto(e.target.files[0]);e.target.value='';}})),
+                      options.photo && btn(tr('移除','Remove'),()=>customize({photo:null,reuse:false})),
+                      ...[['y',tr('文字高度','Position'),wc?50:33],['tint',tr('蒙版','Tint'),45]].map(([key,label,value])=>
+                        (key==='y'||options.photo) && h('label',{key},label,
+                          h('input',{type:'range',min:0,max:100,disabled:!!busy,value:options[key]??value,
+                            onChange:e=>customize({[key]:Number(e.target.value)})}))))),
+                  h('details',{className:c('cover-large')},h('summary',null,tr('放大预览','Enlarge preview')),
+                    h(CoverLayoutPreview,{wide:wc,layout:pick.layout,heading:pick.heading,copy:pick.copy,options})),
+                  edit(tr('文章标题', 'Post title'), 'title', 120),
+                  edit(tr('封面短标题', 'Headline'), 'heading', 60),
+                  edit(tr('封面副文案', 'Subtitle'), 'copy', 140),
+                  edit(tr('画面描述 · 写入封面提示词', 'Visual direction · Cover prompt'), 'visual', 800, 3),
+                ),
+            ),
+          ),
+          h(
+            'footer',
+            { className: c('adapt-footer') },
+            question
+              ? h(
+                  React.Fragment,
+                  null,
+                  h('small', null, question==='apply' ? tr('将替换首图和封面文案，保留文章标题与正文。旧版可恢复，其他方案会关闭。','Replace first image and cover text? Previous version saved. Other ideas will close.') : tr('将丢弃未保存的修改，继续吗？', 'Discard edits?')),
+                  btn(t('cancel'), () => ask('')),
+                  btn(tr('继续', 'Continue'), () => run(question)),
+                )
+              : h(
+                  React.Fragment,
+                  null,
+                  h(
+                    'small',
+                    null,
+                    tr(
+                      '应用后可继续编辑封面。另存新稿仅保存文案与提示词。',
+                      'Applied covers stay editable. Drafts save text and prompts only.',
+                    ),
+                  ),
+                  pick &&
+                    btn(
+                      busy === 'save' ? tr('保存中…', 'Saving…') : tr('采用并另存新稿', 'Save as new draft'),
+                      () => run('save'),
+                      { disabled: !!busy || !valid },
+                    ),
+                  btn(busy==='apply'?tr('应用中…','Applying…'):tr('应用到当前作品','Apply to post'),
+                      ()=>run('apply'),{className:c('qa-primary'),disabled:!!busy||!pick.heading.trim()},
+                    ),
+                ),
+          ),
+        ),
+      ),
+  });
+}
+
+function AdaptPreview({ source, platform, accounts, model, t, close, finish }) {
+  const tr = (zh,en) => t('platformXhs') === '小红书' ? zh : en;
+  const wechat = platform === 'wechat';
+  const title = t(wechat ? 'studioConvertWechat' : 'studioConvertXhs');
+  const available = accounts.filter(a => a.platform === 'all' || (a.platform || 'xiaohongshu') === platform);
+  const [accountId, setAccount] = useState('');
+  const generate = count => {
+    const drafts = wechat ? [buildWeChatFromXiaohongshuBrief(source)]
+      : splitWeChatToXiaohongshuSeries(source, { count });
+    return drafts.map(draft => ({ ...draft, include:true, tags:draft.topics.join('，') }));
+  };
+  const [rows,setRows] = useState(() => generate(wechat ? 1 : Math.min(6, Math.ceil(source.body.length / 850))));
+  const [index,select] = useState(0);
+  const [dirty,mark] = useState(false);
+  const [confirm,ask] = useState(null);
+  const [error,report] = useState('');
+  const [busy,wait] = useState(false);
+  const locked = useRef(false);
+  const row = rows[index];
+  const saved = rows.filter(r=>r.saved);
+  const pending = rows.filter(r=>r.include && !r.saved);
+  const validAccount = !accountId || available.some(a=>a.id===accountId);
+  const invalid = pending.some(r=>!r.title.trim() || !r.body.trim() || r.body.length>200000);
+  const update = patch => {
+    setRows(rows.map(r=>r===row?{...r,...patch}:r));
+    mark(true);
+    ask(null);
+  };
+  const change = value => {
+    ask(null);
+    if(value==='close') return close();
+    const drafts=generate(value);
+    setRows(drafts); select(0); mark(false);
+    report(drafts.length<value ? tr('原稿可拆分的段落较少，已按实际篇数生成。','Fewer sections are available than requested.') : '');
+  };
+  const request = value => {
+    if (locked.current) return;
+    if (dirty && rows.some(r=>!r.saved)) ask(value);
+    else change(value);
+  };
+  function adaptedDraft(part,platform,accountId) {
+    const title=part.title.trim(), body=part.body.trim();
+    const topics=[...new Set(part.tags.split(/[,，、\n]/).map(tag=>tag.trim().replace(/^#+/,'')).filter(Boolean))];
+    const pages=wechat?part.pages:splitWeChatToXiaohongshuSeries({title,body},{count:1})[0]?.pages || part.pages;
+    const design=wechat?{...defaultWeChatDesign(),...applyVisualStyle(null,resolveVisualStyle(source).id),
+      aspectRatio:'2.35:1',wechatFigureRatio:'4:3',wechatTheme:'obsidian-editorial'}:part.design;
+    return {title,body,topics,platform,design,status:'writing',idea:part.idea,
+      ...(wechat?{digest:part.digest.trim()}:{}),...(accountId?{accountId}:{}),
+      pages:pages.map((page,i)=>i?page:{...page,heading:title,copy:(wechat?part.digest:body).slice(0,60)})};
+  }
+  const save = async () => {
+    if (locked.current || invalid || !pending.length || !validAccount) return;
+    locked.current=true;wait(true);report('');
+    const completed=rows.slice();
+    try {
+      for(const part of pending){
+        const i=rows.indexOf(part);
+        const created=await model.importNoteDraft(adaptedDraft(part,platform,accountId),{select:false});
+        if(!created) throw Error();
+        completed[i]={...part,saved:created};
+        setRows(completed.slice());
+      }
+      const all=completed.filter(r=>r.saved);
+      finish(all[0].saved,all.length);
+    } catch {
+      select(Math.max(0,completed.findIndex(r=>r.include&&!r.saved)));
+      report(tr('保存中断。已保存的草稿留在作品库，重试只处理剩余勾选项。','Save interrupted. Saved drafts remain in the library. Retry skips them.'));
+    } finally {locked.current=false;wait(false)}
+  };
+  const field=(label,key,max,lines)=>h('label',null,label,h(lines?'textarea':'input',{
+    value:row[key]||'',rows:lines,maxLength:max,disabled:busy||!!row.saved,onChange:e=>update({[key]:e.target.value})
+  }));
+  const button=(label,onClick,props={})=>h('button',{type:'button',onClick,disabled:busy,...props},label);
+  return h(RootModalPortal,{onEscape:()=>request('close'),render:()=>h('div',{className:c('modal-backdrop')},
+    h('section',{className:c('qa-panel'),role:'dialog','aria-modal':true,'aria-label':title},
+      h('header',null,h('strong',null,title),h('span',null,'QUILLAXIS'),
+        button(h(Icon,{kind:'close',size:16}),()=>request('close'),{'aria-label':t('close')})),
+      h('div',{className:c('qa-body')},h('section',{className:c('adapt-editor')},
+        h('div',{className:c('qa-line')},
+          !wechat && h('select',{'aria-label':tr('拆分篇数','Post count'),value:rows.length,disabled:busy||!!saved.length,
+            onChange:e=>request(Number(e.target.value))},
+            ...[1,2,3,4,5,6].map(n=>h('option',{key:n,value:n},n===1?tr('单篇笔记','Single post'):tr('连载 ','Series · ')+n+tr(' 篇',' posts')))),
+          h('select',{value:accountId,disabled:busy,'aria-label':tr('目标账号','Target account'),onChange:e=>setAccount(e.target.value)},
+            h('option',{value:''},tr('不绑定账号','No linked account')),
+            ...available.map(a=>h('option',{key:a.id,value:a.id},a.name)))),
+        h('details',null,h('summary',null,tr('对照原文 · ','Original · '),source.title||t('untitled')),h('p',null,source.body)),
+        rows.length>1 && h('div',{className:c('review-tabs')},...rows.map((r,i)=>button((r.saved?'✓ ':r.include?'':'– ')+tr('第 ','Part ')+(i+1)+tr(' 篇',''),()=>select(i),{key:i,'aria-pressed':index===i}))),
+        row && h(React.Fragment,null,
+          field(tr('标题','Title'),'title',500),
+          wechat && field(tr('分享摘要','Digest'),'digest',600,2),
+          field(tr('正文','Body')+' · '+row.body.length+tr(' 字',' characters'),'body',200000,7),
+          !wechat && row.body.length>1000 && h('small',null,tr('本篇较长，建议精简或增加篇数。正文已保留。','Long post. Consider trimming or splitting. Nothing was cut.')),
+          field(tr('话题（逗号分隔）','Topics (comma separated)'),'tags',2000),
+          rows.length>1 && h('label',null,h('input',{type:'checkbox',checked:row.include,disabled:busy||!!row.saved,onChange:e=>update({include:e.target.checked})}),row.saved?tr('已保存','Saved'):tr('保存本篇','Include this post'))),
+        error && h('p',{role:'alert'},error))),
+      h('footer',{className:c('adapt-footer')},confirm!==null?
+        h(React.Fragment,null,h('small',null,tr('未保存的编辑将丢失，继续吗？','Discard unsaved edits?')),button(t('cancel'),()=>ask(null)),button(tr('继续','Continue'),()=>change(confirm))):
+        h(React.Fragment,null,h('small',null,invalid?tr('请检查标题与正文，正文最多 20 万字。','Check titles and bodies (200,000 characters max).'):tr('本地改编 · 原稿保留，不复制图片或发布记录','Local adaptation · Original kept. Images and publishing history excluded.')),
+          button(busy?tr('保存中…','Saving…'):tr('新建草稿','Create drafts')+' ('+pending.length+')',save,{className:c('qa-primary'),disabled:busy||invalid||!pending.length||!validAccount})))) )});
+}
+
+
+function Tasks({ state, model, t, onSelect, selected, entry, onTopic, onNewRun, onFixSuggestion, onFillCopilot, onOpenNote, onOpenCreate = null, onOpenNovel = null, onNotify, onSaveIdeas, onEditRunInComposer = null }) {
   const [platformFilter, setPlatformFilter] = useState('all');
-  const [filter, setFilter] = useState('all');
-  const [showDetails, setShowDetails] = useState(false);
+  const [filter, setFilter] = useState(entry?.filter || 'all');
+  const [showDetails, setShowDetails] = useState(!!entry?.id);
   const [, setLiveTick] = useState(0);
   const listRef = useRef(null);
   const backRef = useRef(null);
@@ -10016,26 +10566,55 @@ function Tasks({ state, model, t, onSelect, selected, onTopic, onNewRun, onFixSu
       return noteById.get(run.noteId)?.title || run.title || (run.instruction ? run.instruction.slice(0, 32) : '') || t('stageProseChat');
     }
     return noteById.get(run.noteId)?.title || state.runDetails[run.id]?.result?.title
-      || run.result?.title || t(stageKey[run.stage] || run.stage);
+      || run.result?.title || accountById.get(run.accountId)?.name
+      || (run.input?.brief || state.runDetails[run.id]?.input?.brief || '').slice(0, 44)
+      || t(stageKey[run.stage] || run.stage);
   };
-  const requiresAttention = run => ['failed', 'interrupted', 'unknown'].includes(run.status);
+  const [query, setQuery] = useState('');
+  const [order, setOrder] = useState('priority');
+  const [deletion, setDeletion] = useState(null);
+  const [cancelling, setCancelling] = useState('');
+  const retryLock = useRef(false);
+  const resetFilters = () => {
+    setQuery('');
+    setPlatformFilter('all');
+    setFilter('all');
+    setOrder('priority');
+    setDeletion(null);
+  };
+  const retry = async (run, options) => {
+    if (retryLock.current) return;
+    retryLock.current = true;
+    try {
+      const next = await onNewRun(run, options);
+      if (next?.id) {
+        resetFilters();
+        setShowDetails(true);
+        listRef.current?.scrollTo({ top: 0 });
+      }
+      return next;
+    } finally { retryLock.current = false; }
+  };
+  const cancelLive = async run => {
+    if (cancelling) return;
+    setCancelling(run.id);
+    try {
+      const ok = run._liveProse ? await model.cancelProseTask(run.id, run.noteId)
+        : await model.cancelNovelTask(run.bookId, run.generationId);
+      if (!ok) { onNotify?.(t('taskCancelFailed')); void model.refresh(false); }
+    } finally { setCancelling(''); }
+  };
   const renderStatus = run => h('span', { className: c('badge') + ' ' + c('status-' + run.status) }, activeRun(run) && h('i', { className: c('pulse-dot') }), t(run.status));
   const platformRuns = platformFilter === 'all' ? allRuns : allRuns.filter(run => runPlatform(run) === platformFilter);
-  const stats = taskStats(platformRuns);
-  const savedRuns = platformRuns.filter(run => !run._liveProse && !run._liveNovel);
-  const hasPendingOutput = run => !activeRun(run) && run.status !== 'awaiting-confirm'
-    && protectRunOutput(state.runDetails[run.id] || run);
-  const pendingOutputRuns = savedRuns.filter(hasPendingOutput);
-  const cleanableTargets = savedRuns.filter(run => canCleanRun(state.runDetails[run.id] || run));
-  const failedTargets = cleanableTargets.filter(requiresAttention);
-  const runs = platformRuns.filter(run => {
-    if (filter === 'active') return activeRun(run);
-    if (filter === 'confirm') return run.status === 'awaiting-confirm';
-    if (filter === 'unadopted') return pendingOutputRuns.includes(run);
-    if (filter === 'completed') return run.status === 'completed';
-    if (filter === 'attention') return requiresAttention(run);
-    return true;
-  });
+  const { rows: runs, counts, cleanable: cleanableTargets, failed: failedTargets, pending: hasPendingOutput } =
+    taskQueueView(platformRuns, { query, order, filter, details: state.runDetails, fields: run => [
+      runLabel(run), t(stageKey[run.stage] || run.stage), accountById.get(run.accountId || noteById.get(run.noteId)?.accountId)?.name,
+      run.modelSelection?.model, run.model, run.chapterTitle,
+    ] });
+  const filters = [
+    ['all','tasksFilterAll'], ['active','tasksMetricActive'], ['confirm','taskConfirm'],
+    ['unadopted','taskPending'], ['attention','taskAttention'], ['completed','tasksMetricDone'], ['cancelled','cancelled'],
+  ];
   const matched = runs.find(run => run.id === selected?.id) || runs[0];
   const activeSelected = matched ? ((matched._liveProse || matched._liveNovel) ? matched : (state.runDetails[matched.id] || matched)) : null;
   const linkedNote = activeSelected?.noteId ? noteById.get(activeSelected.noteId) : null;
@@ -10046,12 +10625,22 @@ function Tasks({ state, model, t, onSelect, selected, onTopic, onNewRun, onFixSu
     return () => clearInterval(timer);
   }, [hasAnyActiveTask]);
   const clearBusy = !!state.pending['clear-runs'];
-  const clearRecords = async (event, targets, report) => {
+  const prepareClear = (event, targets) => {
     event.currentTarget.closest('details').open = false;
-    if (!targets.length || clearBusy) return;
-    const removed = await model.deleteRuns(targets.map(run => run.id));
-    if (report && removed > 0) onNotify?.(t('toastFailedRunsCleared', { count: removed }));
+    setDeletion(targets.map(run => run.id));
   };
+  const clearRecords = async () => {
+    if (!deletion?.length || clearBusy) return;
+    const allowed = new Set(cleanableTargets.map(run => run.id));
+    const ids = deletion.filter(id => allowed.has(id));
+    setDeletion(null);
+    const removed = await model.deleteRuns(ids);
+    onNotify?.(t('taskClearDone', { count: removed, skipped: deletion.length - removed }));
+  };
+  useEffect(() => { setDeletion(null); }, [platformFilter, filter, query, order]);
+  useEffect(() => {
+    if (showDetails && matched?.id !== selected?.id) setShowDetails(false);
+  }, [showDetails, matched?.id, selected?.id]);
 
   return h('section', { className: c('page') + ' ' + c('management-page') + ' ' + c('management-tasks-page') },
     h(SectionHead, { title: t('tasksTitle') },
@@ -10059,26 +10648,29 @@ function Tasks({ state, model, t, onSelect, selected, onTopic, onNewRun, onFixSu
         cleanableTargets.length > 0 && h('details', { className: c('management-menu') },
           h('summary', null, h(Icon, { kind: 'more', size: 17 }), h('span', null, t('studioTaskManage'))),
           h('div', { className: c('management-menu-body') },
-            failedTargets.length > 0 && h(Button, { small: true, subtle: true, disabled: clearBusy, onClick: e => void clearRecords(e, failedTargets, true) }, t('clearFailedRunsBtn', { count: failedTargets.length })),
-            h(Button, { small: true, subtle: true, disabled: clearBusy, onClick: e => void clearRecords(e, cleanableTargets, false) }, t('clearFinishedRuns'), ' (' + cleanableTargets.length + ')'))),
+            failedTargets.length > 0 && h(Button, { small: true, subtle: true, disabled: clearBusy, onClick: e => prepareClear(e, failedTargets) }, t('clearFailedRunsBtn', { count: failedTargets.length })),
+            h(Button, { small: true, subtle: true, disabled: clearBusy, onClick: e => prepareClear(e, cleanableTargets) }, t('clearFinishedRuns'), ' (' + cleanableTargets.length + ')'))),
         h(Button, { small: true, onClick: () => void model.refresh(), disabled: state.loading }, h(Icon, { kind: 'refresh', size: 15 }), t('refresh')))),
+    h('div', { className: c('queue-tabs'), role: 'group', 'aria-label': t('studioFilterStatus') },
+      ...filters.map(([id, key]) => h('button', { key: id, type: 'button', 'aria-pressed': filter === id,
+        onClick: () => { setFilter(id); setShowDetails(false); if (listRef.current) listRef.current.scrollTop = 0; } },
+        h('span', null, t(key)), h('strong', null, counts[id])))),
+    deletion && h('div', { className: c('queue-confirm'), role: 'alert' },
+      h('span', null, t('taskClearCheck', { count: deletion.length })),
+      h(Button, { small: true, onClick: () => setDeletion(null) }, t('cancel')),
+      h(Button, { small: true, primary: true, disabled: clearBusy, onClick: clearRecords }, t('taskClearYes'))),
     h('div', { className: c('management-split'), 'data-view': showDetails && activeSelected ? 'detail' : 'list' },
       h('aside', { className: c('management-panel') + ' ' + c('management-rail'), 'aria-label': t('studioTaskList'), ref: listRef },
-        h('header', { className: c('management-rail-heading') },
-          h('span', null, t('studioTaskList')), h('small', null, runs.length)),
         h('div', { className: c('management-task-filters') },
+          h('input', { type: 'search', className: c('queue-search'), value: query, placeholder: t('taskSearchHint'),
+            'aria-label': t('taskSearchHint'), onChange: e => setQuery(e.target.value) }),
           h('select', { value: platformFilter, 'aria-label': t('accountPlatformLabel'), onChange: e => setPlatformFilter(e.target.value) },
             ...[['all', 'platformAll'], ['xiaohongshu', 'platformXhs'], ['wechat', 'platformWechat'], ['novel', 'platformNovel']].map(([id, label]) => h('option', { value: id, key: id }, t(label)))),
-          h('select', { value: filter, 'aria-label': t('studioFilterStatus'), onChange: e => setFilter(e.target.value) },
-            ...[
-              ['all', 'tasksFilterAll', stats.total],
-              ['active', 'tasksMetricActive', stats.active],
-              ['confirm', 'tasksMetricConfirm', stats.awaitingConfirm],
-              ['unadopted', 'tasksUnadoptedOutput', pendingOutputRuns.length],
-              ['attention', 'tasksMetricAttention', stats.attention],
-              ['completed', 'tasksMetricDone', stats.completed],
-            ].map(([id, label, count]) => h('option', { value: id, key: id }, t(label), ' (' + count + ')')))),
-        runs.length === 0 ? h(Empty, { title: t(allRuns.length ? 'tasksEmptyFiltered' : 'noTasks'), icon: 'tasks' })
+          h('select', { value: order, 'aria-label': t('taskSort'), onChange: e => setOrder(e.target.value) },
+            ...[['priority','taskPriority'],['newest','taskNewest'],['oldest','taskOldest']].map(([id,key]) =>
+              h('option', { key: id, value: id }, t(key))))),
+        runs.length === 0 ? h(Empty, { title: t(allRuns.length ? 'tasksEmptyFiltered' : 'noTasks'), icon: 'tasks' },
+          !!allRuns.length && h(Button, { small: true, onClick: resetFilters }, t('taskReset')))
           : h('div', { className: c('management-task-list') }, ...runs.map(run => {
               const live = activeRun(run);
               const progress = Math.min(100, Math.max(0, Number(run.progress) || 0));
@@ -10086,7 +10678,7 @@ function Tasks({ state, model, t, onSelect, selected, onTopic, onNewRun, onFixSu
               const title = runLabel(run);
               const rp = runPlatform(run);
               const meta = [t(rp === 'wechat' ? 'platformWechat' : rp === 'novel' ? 'platformNovel' : 'platformXhs'), title !== stage ? stage : '',
-                run.createdAt ? new Date(run.createdAt).toLocaleDateString() : ''].filter(Boolean).join(' · ');
+                run.createdAt ? new Date(run.createdAt).toLocaleString(undefined, {month:'numeric',day:'numeric',hour:'2-digit',minute:'2-digit'}) : ''].filter(Boolean).join(' · ');
               const health = classifyTaskHealth(run);
               const stepText = describeTaskStep(run, health, t);
               return h('button', {
@@ -10099,7 +10691,7 @@ function Tasks({ state, model, t, onSelect, selected, onTopic, onNewRun, onFixSu
                     h(TrafficLight, { light: health.light, variant: 'dot', title: t('trafficReason_' + health.reason.replace(/-/g, '_')) }),
                     h('strong', { title }, title)),
                   h('small', null, meta)),
-                renderStatus(run),
+                run.status==='completed'&&hasPendingOutput(run)?h('span',{className:c('qa-pending')},t('qaPending')):renderStatus(run),
                 (live || run.status === 'awaiting-confirm') && h('div', { className: c('management-task-live-meta') },
                   h('span', null, stepText),
                   h('span', null, formatDurationCompact(health.elapsedMs), health.light !== 'green' && health.idleMs >= 15000 ? ` · ${t('taskProgressIdle')} ${formatDurationCompact(health.idleMs)}` : '')),
@@ -10125,8 +10717,9 @@ function Tasks({ state, model, t, onSelect, selected, onTopic, onNewRun, onFixSu
                   linkedNote && onOpenNote && h(Button, { small: true, onClick: () => onOpenNote(linkedNote.id) }, h(Icon, { kind: 'arrow', size: 13 }), t('tasksOpenLinkedNote')),
                   activeSelected._liveProse && !linkedNote && onOpenCreate && h(Button, { small: true, onClick: onOpenCreate }, h(Icon, { kind: 'arrow', size: 13 }), t('tasksGoToCreate')),
                   activeSelected._liveNovel && onOpenNovel && h(Button, { small: true, onClick: onOpenNovel }, h(Icon, { kind: 'arrow', size: 13 }), t('tasksGoToNovel')),
-                  activeSelected._liveProse && h(Button, { small: true, subtle: true, onClick: () => void model.cancelProseTask?.(activeSelected.id, activeSelected.noteId) }, t('cancelRun')),
-                  activeSelected._liveNovel && h(Button, { small: true, subtle: true, onClick: () => void model.cancelNovelTask?.(activeSelected.bookId, activeSelected.generationId) }, t('cancelRun')),
+                  (activeSelected._liveProse || activeSelected._liveNovel) && h(Button, {
+                    small: true, subtle: true, disabled: !!cancelling, onClick: () => void cancelLive(activeSelected),
+                  }, t(cancelling === activeSelected.id ? 'taskCancelling' : 'cancelRun')),
                   activeSelected.status === 'awaiting-confirm' && h(Button, { small: true, subtle: true, disabled: !!state.pending['cancel:' + activeSelected.id], onClick: () => void model.cancelRun(activeSelected.id) }, t('cancelRun')),
                   !activeSelected._liveProse && !activeSelected._liveNovel && !activeRun(activeSelected) && activeSelected.status !== 'awaiting-confirm'
                     && h(RunDeleteButton, { key: activeSelected.id, run: activeSelected, state, model, t }))),
@@ -10181,7 +10774,7 @@ function Tasks({ state, model, t, onSelect, selected, onTopic, onNewRun, onFixSu
                   })()
                 : h(Candidate, {
                     key: activeSelected.id, taskTitle: runLabel(activeSelected), run: activeSelected, state, model, t,
-                    onTopic, onNewRun, onFixSuggestion, onFillCopilot, onSaveIdeas, onEditRunInComposer, onNotify,
+                    onTopic, onNewRun: retry, onFixSuggestion, onFillCopilot, onSaveIdeas, onEditRunInComposer, onNotify,
                   }))
           : h(Empty, { title: t('studioTaskDetailEmpty'), icon: 'tasks' }))));
 }
@@ -10298,6 +10891,8 @@ function InspirationRadarCockpit({ metrics, hotspotTotal = 0, hotspotRelevant = 
   const weakCount = metrics?.funnelBalance?.[weakest] || 0;
   const funnelList = geom.axes.slice(0, 4);
 
+  if (!queued&&!scheduled&&!used) return subTab==='bank'?h('div',{className:c('qa-first-idea')},
+    h(Icon,{kind:'inspire',size:18}),h('span',null,t('qaStartIdea')),h(Button,{small:true,onClick:()=>onSelectAxis('hotspots')},t('qaBrowse'))):null;
   return h('section', { className: c('inspire-cockpit'), 'aria-label': t('inspireRadarTitle') },
     h('div', { className: c('inspire-radar-card') },
       h('div', { className: c('iradar-head') },
@@ -10464,11 +11059,35 @@ function SettingsModal({ open, initialSection = 'text', onClose, state, model, t
   }, [open, initialSection]);
 
 
-  const handleExportBackup = async (withImages=false) => {
+  const Lb = (zh, en) => t('platformXhs') === '小红书' ? zh : en;
+  const choices = {
+    manuscripts: Lb('独立书稿','Manuscripts'), plans: Lb('规划草稿','Planning drafts'),
+    filing: Lb('收藏、文件夹与标签','Stars, folders & tags'), memories: Lb('写作记忆','Writing memory'),
+  };
+  const [scope, setScope] = useState({manuscripts:true,plans:true,filing:true,memories:true});
+  const [history, setHistory] = useState([]);
+  const [removeId, setRemoveId] = useState(null);
+  useEffect(() => {
+    if (!open || section !== 'general') return;
+    let active = true;
+    setRemoveId(null);
+    localSnapshots().then(rows => { if (active) setHistory(rows); }, () => { if (active) setHistory(null); });
+    return () => { active = false; };
+  }, [open, section]);
+  const extraSummary = counts => Object.entries(choices).map(([key,label]) =>
+    label+' '+(counts?.[key]?.length ?? counts?.[key] ?? 0)).join(' · ');
+  const snapshotError = Lb('本机快照不可用，请检查可用空间或导出文件。','Snapshot unavailable. Check storage or export a file.');
+  const handleExportBackup = async (withImages=false, snapshot=false) => {
     setBackupBusy(true);
     setBackupReport('');
     try {
-      const data = await model.exportWorkspaceData(withImages);
+      const data = await model.exportWorkspaceData(withImages,scope);
+      if (snapshot) {
+        const summary = [data.notes.length, data.novels.length, data.extras.manuscripts.length, data.extras.plans.length];
+        setHistory(await localSnapshots('save',{summary,data}));
+        setBackupReport(Lb('已保存本机快照','Local snapshot saved')+' · '+extraSummary(data.extras));
+        return;
+      }
       const stamp = new Date().toISOString().slice(0, 10);
       if (withImages) {
         const zip = await packWorkspace(data, async id => {
@@ -10478,19 +11097,27 @@ function SettingsModal({ open, initialSection = 'text', onClose, state, model, t
         });
         downloadTextFile('quillaxis-'+stamp+'.zip',zip,'application/zip');
       } else downloadTextFile(`creator-studio-backup-${stamp}.json`, JSON.stringify(data, null, 2), 'application/json;charset=utf-8');
-      onNotify?.(t('backupExported', { notes: data.notes.length, accounts: data.accounts.length, books:data.novels.length }));
-    } catch { setBackupReport(t('qaExportFailed')); } finally { setBackupBusy(false); }
+      const report=t('backupExported', { notes: data.notes.length, accounts: data.accounts.length, books:data.novels.length });
+      setBackupReport(report+' · '+extraSummary(data.extras));
+      onNotify?.(report);
+    } catch { setBackupReport(snapshot?snapshotError:t('qaExportFailed')); } finally { setBackupBusy(false); }
   };
-  const handleImportBackup = async e => {
-    const file = e.target.files?.[0];
-    e.target.value = '';
-    if (!file) return;
+  const deleteSnapshot = async id => {
+    setBackupBusy(true);
+    try { setHistory(await localSnapshots('remove',id)); setBackupReport(''); }
+    catch { setBackupReport(snapshotError); }
+    finally { setRemoveId(null); setBackupBusy(false); }
+  };
+  const handleImportBackup = async (file, id) => {
+    if (!file && !id) return;
+    setRemoveId(null);
     setBackupBusy(true);
     try {
-      const parsed = /\.zip$/i.test(file.name)
+      const parsed = id ? parseWorkspaceBackup(await localSnapshots('read',id)) : /\.zip$/i.test(file.name)
         ? await unpackWorkspace(new Uint8Array(await file.arrayBuffer()),parseWorkspaceBackup)
         : parseWorkspaceBackup(await file.text());
       if (!parsed.ok) throw new Error('Invalid backup');
+      await model.validateBackup(parsed.backup);
       setPendingBackup(parsed.backup);
       setBackupReport('');
     } catch { setBackupReport(t('backupInvalid')); }
@@ -10502,7 +11129,8 @@ function SettingsModal({ open, initialSection = 'text', onClose, state, model, t
     try {
       const counts = await model.importWorkspaceData(pendingBackup);
       const report = t('backupImported',counts)+' · '+t('qaReport',{reused:counts.reused,failed:counts.failures.length});
-      setBackupReport([report,...counts.failures].join('\n'));
+      const kept = counts.kept ? Lb('保留本机记录 ','Kept local records ')+counts.kept : '';
+      setBackupReport([report,pendingBackup.extras && extraSummary(counts),kept,...counts.failures].filter(Boolean).join('\n'));
       setPendingBackup(null);
     } catch { setBackupReport(t('backupInvalid')); }
     finally { setBackupBusy(false); }
@@ -11080,15 +11708,31 @@ function SettingsModal({ open, initialSection = 'text', onClose, state, model, t
                       backupReport && h('p',{role:'status',className:c('qa-report')},backupReport),
                       backupBusy ? h('p',{role:'status'},t('busy')) : pendingBackup
                         ? h('div',{className:c('qa-box')},
+                            h('strong',null,Lb('恢复预览','Restore preview')),
+                            h('div',null,Lb('知识库条目 ','Source items ')+(pendingBackup.shelves||[]).reduce((n,s)=>n+s.items.length,0)+' · '+extraSummary(pendingBackup.extras)),
+                            h('div',{className:c('muted')},Lb('书稿和草稿会新建副本，已有写作记忆优先保留。','Manuscripts and drafts are copied. Existing memory takes priority.')),
                             h('p',null,t('qaLoad',{notes:pendingBackup.notes.length,accounts:pendingBackup.accounts.length,books:pendingBackup.novels.length})),
                             h('div',{className:c('actions')},
                               h(Button,{small:true,onClick:()=>setPendingBackup(null)},t('cancel')),
                               h(Button,{small:true,primary:true,onClick:()=>void restoreBackup()},t('qaRestore'))))
-                        : h('div', { className: c('actions') },
-                        h('input', { ref: backupInputRef, type: 'file', accept: '.json,.zip,application/json,application/zip', style: { display: 'none' }, onChange: e => void handleImportBackup(e) }),
+                        : h('div',{className:c('qa-box')},
+                          h('div',{className:c('backup-options')},...Object.entries(choices).map(([key,label])=>
+                            h('label',{key},h('input',{type:'checkbox',checked:scope[key],onChange:()=>setScope({...scope,[key]:!scope[key]})}),label))),
+                          scope.plans&&!scope.manuscripts&&h('small',null,Lb('仅备份未关联书稿的新书规划。','Only standalone plans will be included.')),
+                          h('div', { className: c('actions') },
+                        h('input', { ref: backupInputRef, type: 'file', accept: '.json,.zip,application/json,application/zip', style: { display: 'none' }, onChange: e => {void handleImportBackup(e.target.files?.[0]);e.target.value='';} }),
                         h(Button, { small: true, disabled: backupBusy, onClick: () => void handleExportBackup(true) }, t('qaZip')),
                         h(Button, { small: true, disabled: backupBusy, onClick: () => void handleExportBackup() }, h(Icon, { kind: 'download', size: 14 }), t('exportBackupBtn')),
-                        h(Button, { small: true, disabled: backupBusy, onClick: () => backupInputRef.current?.click() }, h(Icon, { kind: 'plus', size: 14 }), t('importBackupBtn')))))))),
+                        h(Button, { small: true, disabled: backupBusy, onClick: () => backupInputRef.current?.click() }, h(Icon, { kind: 'plus', size: 14 }), t('importBackupBtn'))),
+                          h('div',{className:c('backup-history')},
+                            h('strong',null,Lb('本机快照','Local snapshots')),
+                            history&&h(Button,{small:true,onClick:()=>void handleExportBackup(false,true)},Lb('保存快照','Save snapshot'))),
+                          h('small',{className:c('muted')},history?Lb('沿用上方范围，不含图片。此设备仅保留最近 5 份，清理应用数据后会丢失。','Uses the selection above without images. Only the last 5 are kept. Clearing app data removes them.'):snapshotError),
+                          ...(history||[]).map(({id,time,summary})=>h('div',{className:c('backup-history'),key:id},
+                            h('div',null,new Date(time).toLocaleString(),h('small',null,summary.map((n,i)=>[Lb('作品','Posts'),Lb('小说','Novels'),choices.manuscripts,choices.plans][i]+' '+n).join(' · '))),
+                            removeId===id?h(Button,{small:true,onClick:()=>setRemoveId(null)},t('cancel')):
+                              h(Button,{small:true,onClick:()=>void handleImportBackup(null,id)},Lb('预览','Preview')),
+                            h(Button,{small:true,onClick:()=>removeId===id?void deleteSnapshot(id):setRemoveId(id)},removeId===id?Lb('确认删除','Confirm deletion'):Lb('删除','Delete')))))))))),
 
         state.settings && (section !== 'providers' || dirty) && h('footer', { className: c('settings-modal-foot') },
           h('div', { className: c('settings-save-state'), role: 'status' },
@@ -11812,6 +12456,7 @@ function AgentProvidersPane({ state, model, t, activeTextRoute, activeReviewRout
             h(Icon, { kind: 'check', size: 13 }), t(saving ? 'saving' : 'providersSaveBtn'))))));
 }
 
+const BooksPanel = createBooksPanel({React,h,c,Icon,downloadTextFile});
 const NovelPanel = createNovelPanel({ React, h, c, Button, Icon, Field, Empty, SectionHead, downloadTextFile, assetUrl, compressImageFileToDataUrl, renderChatMarkdown });
 
 export const inject = ['slots', 'layout', 'locale', 'connection'];
@@ -11872,6 +12517,8 @@ export function apply(ctx) {
     const [showDesk, setShowDesk] = useState(true);
     const homePlatform = useRef(null);
     const deskSession = useRef({});
+    const [taskEntry, setTaskEntry] = useState(null);
+    useEffect(() => { if (tab !== 'tasks') setTaskEntry(null); }, [tab]);
     const lastFill=useRef(0);
     const [focusId,setFocusId]=useState(null);
     useEffect(()=>{
@@ -11898,7 +12545,7 @@ export function apply(ctx) {
       observer.observe(shellRef.current);
       return () => observer.disconnect();
     }, []);
-    const appRailExpanded = shellWidth > 720 && (railPreference ?? (shellWidth >= 960 && !state.selectedId && tab === 'create'));
+    const appRailExpanded = shellWidth > 720 && (railPreference ?? (shellWidth >= 1120));
     const toggleAppRail = () => setAppRailExpanded(() => {
       const next = !appRailExpanded;
       try { if (typeof localStorage !== 'undefined') localStorage.setItem(APP_RAIL_KEY, next ? '1' : '0'); } catch {}
@@ -11927,6 +12574,16 @@ export function apply(ctx) {
       return () => { document.removeEventListener('mousedown', onDown); document.removeEventListener('keydown', onKey); };
     }, [moreMenuOpen, newMenuOpen]);
     const [finding,setFinding] = useState(false);
+    const [toolRequest,requestTool]=useState(null);
+    const railNav=useRef(null);
+    useEffect(()=>{
+      const nav=railNav.current;
+      const current=nav?.querySelector('[aria-pressed=true]');
+      if(!current)return;
+      const box=current.getBoundingClientRect(),area=nav.getBoundingClientRect();
+      if(box.left<area.left||box.right>area.right||box.top<area.top||box.bottom>area.bottom)
+        current.scrollIntoView({block:'nearest',inline:'nearest'});
+    },[tab,shellWidth,appRailExpanded]);
     const [settingsOpen, setSettingsOpen] = useState(false);
     const [settingsSection, setSettingsSection] = useState('text');
     const [inspireSubTab, setInspireSubTab] = useState('bank');
@@ -12056,8 +12713,10 @@ export function apply(ctx) {
       const onGlobalKey = e => {
         if (e.defaultPrevented || rootModalPortalStore.list().length) return;
         if ((e.ctrlKey || e.metaKey) && e.shiftKey && e.key.toLowerCase() === 'p') {
+          if(e.isComposing)return;
           e.preventDefault(); setFinding(true); return;
         }
+        if (tab === 'books') return;
         if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'k') {
           e.preventDefault();
           if (tab === 'create' && !legacyStudio) {
@@ -12178,48 +12837,13 @@ export function apply(ctx) {
       notify(wechatCopyMessage(result, t), !result ? 'error' : result.kind === 'source' ? 'warn' : 'ok');
       return result;
     };
-    const handleConvertPlatform = async (targetNote = note, targetPlatform) => {
-      if (!targetNote) return null;
-      const dest = targetPlatform || (targetNote.platform === 'wechat' ? 'xiaohongshu' : 'wechat');
-      if (dest === 'wechat') {
-        const draft = buildWeChatFromXiaohongshuBrief(targetNote);
-        const styleId = resolveVisualStyle(targetNote).id;
-        const created = await model.importNoteDraft({
-          platform: 'wechat',
-          title: draft.title,
-          digest: draft.digest,
-          idea: draft.idea,
-          body: draft.body,
-          topics: draft.topics,
-          pages: draft.pages,
-          status: 'writing',
-          ...(targetNote.accountId ? { accountId: targetNote.accountId } : {}),
-          design: { ...defaultWeChatDesign(), ...applyVisualStyle(null, styleId), aspectRatio: '2.35:1', wechatFigureRatio: '4:3', wechatTheme: 'obsidian-editorial' },
-        }, { select: true });
-        if (created) {
-          setActivePlatform('wechat');
-          writeLocalVault(PLATFORM_KEY, 'wechat');
-          setTab('create');
-          setStep('text');
-          notify(t('toastConvertedToWeChat', { title: created.title || t('untitled') }));
-        }
-        return created;
-      }
-      const episodes = splitWeChatToXiaohongshuSeries(targetNote, { count: 3 });
-      let first = null;
-      let count = 0;
-      for (let i = 0; i < episodes.length; i++) {
-        const created = await model.importNoteDraft({ ...episodes[i], platform: 'xiaohongshu', ...(targetNote.accountId ? { accountId: targetNote.accountId } : {}) }, { select: i === 0 });
-        if (created) { if (!first) first = created; count++; }
-      }
-      if (first) {
-        setActivePlatform('xiaohongshu');
-        writeLocalVault(PLATFORM_KEY, 'xiaohongshu');
-        setTab('create');
-        setStep('text');
-        notify(t('toastWcSplitToXhs', { count }));
-      }
-      return first;
+    const [adaptation, setAdaptation] = useState(null);
+    const handleConvertPlatform = (source = note, target) => {
+      if (!source?.body?.trim()) return false;
+      const platform = target || (source.platform === 'wechat' ? 'xiaohongshu' : 'wechat');
+      if (platform === source.platform) return false;
+      setAdaptation({source, platform});
+      return true;
     };
     const runDirectProseCreation = async ({
       platform: targetPlat = activePlatform,
@@ -12623,8 +13247,9 @@ export function apply(ctx) {
       }
       const detail = state.runDetails[run.id]?.input
         ? state.runDetails[run.id]
-        : ((await model.readRun(run.id))?.run || state.runDetails[run.id] || run);
-      return start(retryRunInput(detail, overrides || {}));
+        : (await model.readRun(run.id))?.run;
+      if (!detail || (run.stage === 'images' && !detail.input)) { notify(t('taskReadFailed')); return null; }
+      return start({ ...retryRunInput(detail, overrides || {}), autoConfirm: false });
     };
     const editRunInComposer = async (run, overrides = null) => {
       if (!run) return;
@@ -12697,13 +13322,13 @@ export function apply(ctx) {
         setTab('calendar');
         return;
       }
-      deskSession.current.library={stars:filter==='favorites',
+      deskSession.current.library={filter:filter==='ready'?'ready':'all',stars:filter==='favorites',
         platformFilter:['wechat','xiaohongshu'].includes(filter)?filter:'all'};
       deskSession.current.scroll=0;
       setTab('library');
     };
     const openNoteFromAnywhere = id => {
-      if(tab!=='create')deskSession.current.from=['library','calendar'].includes(tab)?{tab,id}:null;
+      if(tab!=='create')deskSession.current.from=['library','calendar','analytics'].includes(tab)?{tab,id}:null;
       if (!state.selectedId && !homePlatform.current) homePlatform.current = activePlatform;
       const summaryItem = state.notes.find(n => n.id === id);
       if (summaryItem?.platform) {
@@ -12917,10 +13542,7 @@ export function apply(ctx) {
           case 'convert-platform': {
             if (!note) { results.push('⚠ 请先打开一篇作品再执行跨平台互转'); break; }
             const dest = act.target || (note.platform === 'wechat' ? 'xiaohongshu' : 'wechat');
-            const created = await handleConvertPlatform(note, dest);
-            results.push(created
-              ? (dest === 'wechat' ? `✓ 已转为公众号长文草稿《${created.title}》，可直接编辑或点「AI 重写正文」深化` : '✓ 已按章节拆分为 3 篇小红书连载并打开第 1 篇')
-              : '⚠ 跨平台转换未完成，请稍后重试');
+            results.push(handleConvertPlatform(note,dest) ? '已打开改编预览，确认后新建草稿。' : '请检查正文和目标平台。');
             break;
           }
           case 'export-zip': {
@@ -13206,7 +13828,7 @@ export function apply(ctx) {
     };
 
     const isDualBleed = tab === 'create' && !legacyStudio;
-    const isFullBleed = isDualBleed || tab === 'novel';
+    const isFullBleed = isDualBleed || tab === 'novel' || tab === 'books';
     const focused=!!focusId && focusId===note?.id && isDualBleed;
     const origin=deskSession.current.from;
     const backTab=origin && origin.id===note?.id ? origin.tab : null;
@@ -13215,10 +13837,17 @@ export function apply(ctx) {
       ['inspire', 'inspire', 'inspire'],
       ['library', 'library', 'deskLibrary'],
       ['calendar', 'calendar', 'orgCalendar'],
+      ['analytics','trend','qaDataHub'],
       ['novel', 'book', 'novelTitle'],
+      ['books', 'manuscript', 'booksTitle'],
       ['accounts', 'accounts', 'accounts'],
       ['tasks', 'tasks', 'tasks'],
     ];
+    const openStudioTool=tool=>{
+      setNewMenuOpen(false);setMoreMenuOpen(false);
+      setLegacyStudio(false);setTab('create');setFocusId(null);
+      requestTool({tool});
+    };
     const goTo = id => {
       setMoreMenuOpen(false);
       if(id==='create'){setNewMenuOpen(false);returnHome();return;}
@@ -13235,16 +13864,26 @@ export function apply(ctx) {
       ref: shellRef,
       className: c('root') + ' ' + c('studio-silver') + ' ' + c('atmo-editorial') + ' ' + c('app-shell') + (focused?' '+c('desk-focused'):'') + (appRailExpanded ? ' ' + c('app-shell-expanded') : '') + (tab === 'create' ? ' ' + c('create-root') : '') + (isDualBleed ? ' ' + c('dual-root') : '') + (totalActiveCount > 0 ? ' ' + c('ai-active') : ''),
     }, h('style', null, CSS),
-      finding && h(QuickFind,{model,t,onSelect:openNoteFromAnywhere,close:()=>setFinding(false),commands:[
-        ...navigation.map(([id,icon,key])=>({name:t(key),icon,run:()=>goTo(id)})),
-        {name:t('settingsTitle'),icon:'settings',run:()=>openSettings()},
-        {name:t('dataPortabilityTitle'),icon:'download',run:()=>openSettings('general')},
+      finding && h(QuickFind,{model,state,t,onSelect:openNoteFromAnywhere,close:()=>setFinding(false),commands:[
+        ...[
+          ['series','qaSeries','spark','系列计划 选题 排期 planner'],
+          ['shelf','qaShelf','book','智能素材库 资料 引用 收藏 sources'],
+          ['style','qaStyle','studio','个人文风学习 润色 风格 style'],
+          ['memory','orgMemory','bookmark','记忆 偏好 memory'],
+          ['compare','qaCompare','layers','模型对比 compare'],
+          ...(note?[['info','studioWorkInfo','settings','作品信息 标题 info']]:[]),
+          ...(note?.body?.trim()?[['cover','coverPlanner','images','封面设计 标题 cover']]:[]),
+        ].map(([tool,key,icon,alias])=>({group:'tools',name:t(key),icon,alias,run:()=>openStudioTool(tool)})),
+        {group:'tools',name:t('studioStartBlank'),icon:'text',alias:'空白文档 blank',run:()=>void createBlank()},
+        ...navigation.map(([id,icon,key])=>({group:'pages',name:t(key),alias:id==='analytics'?'数据复盘 指标 报表 analytics':id,icon,run:()=>goTo(id)})),
+        {group:'pages',name:t('settingsTitle'),icon:'settings',run:()=>openSettings()},
+        {group:'pages',name:t('dataPortabilityTitle'),alias:'备份 导入 导出 backup',icon:'download',run:()=>openSettings('general')},
       ]}),
       h('aside', { className: c('app-rail'), 'aria-label': t('studioNavigation') },
         h('div', { className: c('app-rail-top') },
           h('div', { className: c('app-rail-brand'), title: t('title') },
             h('span', { className: c('brand-icon') + ' ' + c('brand-icon-solid') }, h(Icon, { kind: 'studio', size: 16 })),
-            h('span', { className: c('app-rail-label') }, t('title'),h('small',null,'QUILLAXIS 3.8.1'))),
+            h('span', { className: c('app-rail-label') }, t('title'),h('small',null,'QUILLAXIS 3.30.0'))),
           h('div', { className: c('studio-new-wrap'), ref: newMenuRef },
             h('button', {
               type: 'button',
@@ -13257,8 +13896,9 @@ export function apply(ctx) {
             newMenuOpen && h('div', { className: c('topbar-more-menu') + ' ' + c('app-rail-popover') },
               h('button', { type: 'button', className: c('topbar-more-item'), onClick: () => { setNewMenuOpen(false); newCreation(); } }, h(Icon, { kind: 'create', size: 14 }), t('studioNewAi')),
               h('button', { type: 'button', className: c('topbar-more-item'), onClick: () => { setNewMenuOpen(false); void createBlank(); } }, h(Icon, { kind: 'text', size: 14 }), t('studioStartBlank'))))),
-        h('nav', { className: c('app-rail-nav'), 'aria-label': t('studioNavigation') },
-          h('button',{type:'button',className:c('app-rail-btn'),title:t('qaFind')+' · Ctrl+Shift+P','aria-label':t('qaFind'),
+        shellWidth<=720&&h('button',{type:'button',className:c('app-rail-btn')+' '+c('rail-fixed-find'),title:t('qaFind'),'aria-label':t('qaFind'),onClick:()=>setFinding(true)},h(Icon,{kind:'qaFind',size:18})),
+        h('nav', { ref:railNav,className: c('app-rail-nav'), 'aria-label': t('studioNavigation') },
+          shellWidth>720&&h('button',{type:'button',className:c('app-rail-btn'),title:t('qaFind')+' · Ctrl+Shift+P','aria-label':t('qaFind'),
             onClick:()=>setFinding(true)},h(Icon,{kind:'qaFind',size:18}),h('span',{className:c('app-rail-label')},t('qaFind')),h('kbd',null,'Ctrl ⇧ P')),
           ...navigation.flatMap(([id, icon, label]) => [
             (id==='create'||id==='accounts') && h('small',{key:id+'-group',className:c('desk-group')},t(id==='create'?'deskMain':'deskManage')),
@@ -13276,7 +13916,10 @@ export function apply(ctx) {
             id === 'tasks' && (totalActiveCount > 0 || globalHealth.light === 'red') && h('span', {
               className: c('app-rail-badge') + ' ' + c('app-rail-badge-' + globalHealth.light),
               title: `${t('trafficGlobal_' + globalHealth.reason.replace(/-/g, '_'), { count: totalActiveCount || globalHealth.awaitingConfirmCount || 1 })}${globalHealth.headlineHealth ? ' · ' + describeTaskStep(globalHealth.headlineTask, globalHealth.headlineHealth, t) : ''}`,
-            }, totalActiveCount > 0 ? totalActiveCount : '!'))])),
+            }, totalActiveCount > 0 ? totalActiveCount : '!'))]),
+          tab!=='create'&&note&&h('button',{type:'button',className:c('app-rail-btn')+' '+c('rail-resume'),'aria-label':t('qaContinue'),
+            title:note.title||t('untitled'),onClick:()=>{setLegacyStudio(false);setTab('create');}},
+            h(Icon,{kind:'back',size:16}),h('span',{className:c('app-rail-label')},t('qaContinue')))),
         h('div', { className: c('app-rail-foot') },
           h('button', {
             type: 'button',
@@ -13306,7 +13949,7 @@ export function apply(ctx) {
               } }, h(Icon, { kind: 'spark', size: 14 }), t('copilotToggleBtn')),
               h('div', { className: c('topbar-more-divider') }),
               h('button', { type: 'button', className: c('topbar-more-item'), onClick: () => { setMoreMenuOpen(false); model.flush(); ctx.layout.selectPanel(null); } }, h(Icon, { kind: 'back', size: 14 }), t('dualMoreMenuBack')))),
-          h('button', {
+          shellWidth>720&&h('button', {
             type: 'button',
             className: c('app-rail-btn'),
             title: t(appRailExpanded ? 'appRailCollapse' : 'appRailExpand'),
@@ -13374,9 +14017,9 @@ export function apply(ctx) {
           }),
           h('div', { className: c('content') + (isFullBleed ? ' ' + c('content-bleed') : ''), 'aria-busy': state.loading },
             tab === 'create' && !legacyStudio && h(DualPaneStudio, {
-              composerCache, setComposerCache, recoveryStatus:recovery.status, lastFill, showDesk, setShowDesk, session:deskSession,
+              toolRequest,composerCache, setComposerCache, recoveryStatus:recovery.status, lastFill, showDesk, setShowDesk, session:deskSession,
               onHome:backTab?()=>{void model.save(note.id);setTab(backTab)}:returnHome,
-              backLabel:backTab==='calendar'?'deskBackDay':backTab==='library'?'deskBackLibrary':'deskBack',
+              backLabel:backTab==='analytics'?'qaDataHub':backTab==='calendar'?'deskBackDay':backTab==='library'?'deskBackLibrary':'deskBack',
               focused, toggleFocus: () => setFocusId(focused ? null : note?.id),
               platform: activePlatform, onSwitchPlatform: switchPlatform, entry, state, model, t,
               accountId, setAccountId, pendingTurns: pendingDualTurns, setPendingTurns: setPendingDualTurns, creationEpoch,
@@ -13387,7 +14030,11 @@ export function apply(ctx) {
                 await model.adopt(id);
               },
               onSelectNote: id => { if (id) openNoteFromAnywhere(id); else newCreation(); },
-              onBlank: () => void createBlank(), onSettings: openSettings, onOpenLibrary: openCollection, onOpenTasks: () => setTab('tasks'), onNotify: notify,
+              onBlank: () => void createBlank(), onSettings: openSettings, onOpenLibrary: openCollection, onOpenTasks: (filter, id) => {
+                setTaskEntry(filter ? { filter, id } : null);
+                if (filter) setPreviewId(id || null);
+                setTab('tasks');
+              }, onNotify: notify,
               onCopyWeChatHtml: handleCopyWeChatHtml, onConvertPlatform: handleConvertPlatform, onExecuteSlash: executeStudioCommand,
               start, candidate, activeSlide, setActiveSlide, focusPageIndex, setFocusPageIndex, lightboxIndex, setLightboxIndex,
               previewRequest, previewCommand, pushDraftOpen, setPushDraftOpen, requestStudio,
@@ -13427,9 +14074,14 @@ export function apply(ctx) {
               onTopic: useTopic, onOpenNote: openNoteFromAnywhere, onNotify: notify,
               initialSubTab: inspireSubTab, accountId, setAccountId, topicRunId, setTopicRunId, start,
             }),
+            tab === 'analytics' && h(AtelierPanel,{session:deskSession,standalone:true,pane:'data',state,model,t,platform:activePlatform,
+              onOpenNote:openNoteFromAnywhere,close:()=>{},onPrompt:text=>{
+                returnHome();setDualFillSeq(prev=>({text,seq:prev.seq+1,tab:'chat',toggle:false}));return true;
+              }}),
             tab === 'calendar' && h(Organizer.Calendar,{session:deskSession,state,model,t,onOpen:openNoteFromAnywhere}),
             tab === 'library' && h(Library, { session:deskSession, activePlatform, state, model, t, onOpen: openNoteFromAnywhere, onCreate: newCreation, onBlank: () => void createBlank(), onNotify: notify }),
             tab === 'accounts' && h(Accounts, { activePlatform, state, model, t, onRun: start, candidate: accountRun, onTopic: useTopic, onNewRun: newRun, onUseAccount: useAccountForCreation, onOpenNote: openNoteFromAnywhere, onEditRunInComposer: editRunInComposer, onNotify: notify }),
+            h(BooksPanel, {visible:tab === 'books', request:requestStudio, t, onSettings:openSettings}),
             h(NovelPanel, {
               visible: tab === 'novel',
               t,
@@ -13468,7 +14120,17 @@ export function apply(ctx) {
                 return await model.saveSettings({ review: reviewPatch });
               },
             }),
-            tab === 'tasks' && h(Tasks, { state, model, t, onSelect: selectRun, selected: selectedRun || liveProseTasks[0] || (liveNovelTasks[0] && { id: 'novel:' + liveNovelTasks[0].generationId }) || state.runDetails[state.runs[0]?.id] || state.runs[0], onTopic: useTopic, onNewRun: newRun, onFixSuggestion: runFixSuggestion, onFillCopilot: fillCopilot, onOpenNote: openNoteFromAnywhere, onOpenCreate: () => setTab('create'), onOpenNovel: () => setTab('novel'), onNotify: notify, onSaveIdeas: addIdeaItems, onEditRunInComposer: editRunInComposer }))),
+            tab === 'tasks' && h(Tasks, { state, model, t, entry: taskEntry, onSelect: selectRun, selected: previewId ? { id: previewId } : null, onTopic: useTopic, onNewRun: newRun, onFixSuggestion: runFixSuggestion, onFillCopilot: fillCopilot, onOpenNote: openNoteFromAnywhere, onOpenCreate: () => setTab('create'), onOpenNovel: () => setTab('novel'), onNotify: notify, onSaveIdeas: addIdeaItems, onEditRunInComposer: editRunInComposer }))),
+        adaptation && h(AdaptPreview, { ...adaptation, accounts:state.accounts, model,t,
+          close:()=>setAdaptation(null),finish:(first,count)=>{
+            setAdaptation(null);
+            setActivePlatform(first.platform);
+            writeLocalVault(PLATFORM_KEY,first.platform);
+            setAccountId(first.accountId || '');
+            model.select(first.id);
+            setPreviewId(null);setPreviewRequest(0);setTab('create');setStep('text');
+            notify(t('platformXhs')==='小红书'?'已新建 '+count+' 篇草稿，原文已保留。':'Created '+count+' drafts. Original kept.');
+          }}),
         h(SettingsModal, {
           open: settingsOpen,
           initialSection: settingsSection,

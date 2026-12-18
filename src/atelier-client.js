@@ -1,4 +1,8 @@
-import { atelierKey, shelfItems, findClippings, publicationTotals, proseSignals } from './atelier.js';
+import { createDataCenter, snapshotPoints } from './data-center.js';
+import { sourcePreferenceKey,suggestSourceCategory } from './smart-shelf.js';
+import { createVoicePanel } from './voice-client.js';
+import { createSeriesPanel } from './series-client.js';
+import { atelierKey, shelfItems, duplicateClipping, shelfView, proseSignals } from './atelier.js';
 
 export function createAtelier(
   React,
@@ -37,31 +41,68 @@ export function createAtelier(
       ),
     );
 
-  function Shelf({ tr, account, model, note, input, attach, prompt, report }) {
+  function Shelf({ clip, tr, account, state, model, note, input, attach, prompt, report }) {
     const key = atelierKey(account?.id);
     const [items, setItems] = useState(() => shelfItems(readLocalVault(key, [])));
+    const pref=sourcePreferenceKey(account?.id);
+    const [automatic,setAutomatic]=useState(()=>readLocalVault(pref,true));
     const [query, setQuery] = useState('');
-    const [title, setTitle] = useState('');
-    const [text, setText] = useState('');
+    const [title, setTitle] = useState(clip ? (note?.title||'').slice(0,200) : '');
+    const [text, setText] = useState(clip||'');
     const [kind, setKind] = useState('reference');
-    const [editing, setEditing] = useState(null);
+    const [editing, setEditing] = useState(clip?{}:null);
     const [removing, setRemoving] = useState(null);
     const [url, setUrl] = useState('');
     const [busy, setBusy] = useState(false);
-    const results = useMemo(() => findClippings(items, query), [items, query]);
+    const [scope, setScope] = useState('local');
+    const [category, setCategory] = useState('');
+    const [group, setGroup] = useState('');
+    const [type, setType] = useState('');
+    const [limit, setLimit] = useState(12);
+    const [allowed, allowDuplicate] = useState('');
+    const [suggestion,suggest]=useState('');
+    useEffect(()=>{
+      suggest('');
+      if(category.trim()||kind==='prompt'||!text.trim())return;
+      const timer=setTimeout(()=>suggest(suggestSourceCategory(items,title,text,tr(false,true))),320);
+      return ()=>clearTimeout(timer);
+    },[category,kind,title,text,items]);
+    const editor = React.useRef(null);
+    const general = tr('公共资料', 'General');
+    const brief = (input?.trim() || note?.title || note?.idea || '').slice(0,240);
+    const sources = useMemo(() => {
+      if(scope === 'local') return items;
+      const libraries = [{id:'',name:general}, ...state.accounts];
+      return items.concat(libraries.filter(a => atelierKey(a.id) !== key).flatMap(a =>
+        shelfItems(readLocalVault(atelierKey(a.id), [])).map(item => ({ ...item, owner:a.name || general, sourceKey:atelierKey(a.id) }))));
+    }, [items, scope, key, state.accounts, general]);
+    const categories = list => [...new Set(list.map(item=>item.category).filter(Boolean))];
+    const results = useMemo(() => shelfView(sources, {query, category:group, type, brief}), [sources,query,group,type,brief]);
+    const duplicate = useMemo(() => duplicateClipping(items,text,editing), [items,text,editing]);
+    useEffect(() => { setLimit(12); setRemoving(null); }, [scope,query,group,type]);
+    useEffect(() => { if (editing) editor.current?.scrollIntoView({block:'nearest'}); }, [editing]);
+    const clearFilters = () => { setQuery(''); setGroup(''); setType(''); };
     const reset = () => {
       setEditing(null);
+      setCategory('');
+      setKind('reference');
+      allowDuplicate('');
+      report('');
       setTitle('');
       setText('');
       setUrl('');
     };
     const store = (list) => {
       try {
+        const existing = JSON.parse(localStorage.getItem(key) ?? '[]');
+        if (!Array.isArray(existing) || JSON.stringify(shelfItems(existing)) !== JSON.stringify(shelfItems(items)))
+          return report(tr('资料已在其他窗口更改，请复制未保存内容后重新打开。','Sources changed elsewhere. Copy your edits and reopen.'));
         localStorage.setItem(key, JSON.stringify(list));
         setItems(list);
+        window.dispatchEvent(new Event('cs-ddb4-shelf'));
         reset();
         report('');
-        setQuery('');
+        clearFilters();
       } catch {
         report(tr('本机存储空间不足，请导出后清理资料。', 'Local storage is full. Export and remove some items.'));
       }
@@ -86,7 +127,8 @@ export function createAtelier(
       }
     };
     const save = () => {
-      const next = { title: title.trim() || text.trim().slice(0, 36), text: text.trim(), prompt: kind === 'prompt' };
+      if (duplicate && allowed !== text) { allowDuplicate(text); return; }
+      const next = { ...(category.trim() ? {category:category.trim()} : {}), title: title.trim() || text.trim().slice(0, 36), text: text.trim(), prompt: kind === 'prompt' };
       store([next, ...items.filter((item) => item !== editing)]);
     };
     return h(
@@ -100,19 +142,32 @@ export function createAtelier(
           ),
       ),
       line(
-        field(tr('检索标题和正文', 'Search titles and text'), query, setQuery, { type: 'search' }),
-        btn(tr('按选题查找', 'Match brief'), () => setQuery((input || note?.title || '').slice(0, 160)), {
-          disabled: !input && !note?.title,
+        h('label',null,h('input',{type:'checkbox',checked:automatic,onChange:e=>{
+          try{
+            localStorage.setItem(pref,JSON.stringify(e.target.checked));
+            setAutomatic(e.target.checked);
+            window.dispatchEvent(new Event('cs-ddb4-shelf'));
+          }catch{report(tr('推荐偏好保存失败。','Cannot save preference.'));}
+        }}),tr('写作时推荐素材','Suggest while writing')),
+        field(tr('搜索标题、正文或分类', 'Search title, text or category'), query, setQuery, { type: 'search' }),
+        btn(tr('按选题查找', 'Match brief'), () => setQuery(brief), {
+          disabled: !brief,
         }),
         btn(tr('新增资料', 'Add source'), () => {
           reset();
-          setEditing({});
-        }),
+          setScope('local'); setEditing({});
+        }, { ...primary, disabled:busy || !!editing || !!text }),
       ),
-      (editing || !items.length) &&
+      line(
+        select(tr('检索范围','Search scope'), [['local',tr('当前资料库','Current library')],['all',tr('全部账号与公共资料','All accounts and general')]],scope,value=>{setScope(value);setGroup('');},busy || !!editing || !!text),
+        select(tr('分类筛选','Category filter'),[['',tr('全部分类','All categories')],...categories(sources).map(name=>[name,name])],group,setGroup),
+        select(tr('资料筛选','Type filter'),[['',tr('全部类型','All types')],['reference',tr('资料','Sources')],['prompt',tr('提示词','Prompts')]],type,setType),
+        (query || group || type) && btn(tr('清空筛选','Reset'),clearFilters),
+      ),
+      (editing || (!items.length && scope==='local')) &&
         h(
           'div',
-          { className: c('qa-box') },
+          { className: c('qa-box'), ref:editor },
           line(
             select(
               tr('类型', 'Type'),
@@ -124,7 +179,10 @@ export function createAtelier(
               setKind,
             ),
             field(tr('标题（可选）', 'Optional title'), title, setTitle, { maxLength: 200 }),
+            field(tr('分类（可选）','Category (optional)'),category,setCategory,{maxLength:40,list:'cs-ddb4-source-groups'}),
+            h('datalist',{id:'cs-ddb4-source-groups'},...categories(items).map(name=>h('option',{key:name,value:name}))),
           ),
+          suggestion && !category.trim() && line(btn(tr('采用建议分类 · ','Apply category · ')+suggestion,()=>setCategory(suggestion))),
           field(
             tr('粘贴文章、个人经历、观点或常用提示词…', 'Paste an article, experience or reusable prompt…'),
             text,
@@ -162,30 +220,37 @@ export function createAtelier(
                 setKind('prompt');
                 fill('', input);
               }),
-            !!items.length && btn(tr('取消', 'Cancel'), reset),
-            btn(tr('保存到本机', 'Save locally'), save, { ...primary, disabled: busy || !text.trim() }),
+            btn(tr('取消', 'Cancel'), reset, {disabled:busy}),
+            btn(duplicate && allowed===text ? tr('仍然保存','Save anyway') : tr('保存到本机', 'Save locally'), save, { ...primary, disabled: busy || !text.trim() }),
           ),
+          duplicate && h('p',{role:'status'},tr('当前库已有相同正文：','Same content in this library: '),duplicate.title,tr('。继续保存会保留两条记录。',' Both records will be kept.')),
         ),
-      !!items.length &&
+      (sources.length>0 || scope==='all') && hint(tr('匹配 ','Matches: ')+results.length+(scope==='all'?tr(' · 其他库仅可预览和引用',' · Other libraries are read-only') : '')),
+      (sources.length>0 || scope==='all') &&
         !results.length &&
         hint(tr('没有找到相关资料，试试更短的关键词。', 'No matches. Try a shorter query.')),
-      ...results.map(({ item, start, excerpt }, i) =>
+      ...results.slice(0,limit).map(({ item, start, excerpt, recommended }, i) =>
         h(
           'article',
-          { key: i, className: c('qa-box') },
+          { key: JSON.stringify([item.sourceKey, item.title, i, query, scope, group, type]), className: c('qa-box') },
           line(
+            recommended && h('small',{className:c('source-match')},tr('选题相关','Relevant')),
             h('strong', null, item.title),
+            item.category && h('small',null,item.category),
+            scope==='all' && h('small',null,item.owner || account?.name || general),
             h('small', null, item.prompt ? tr('提示词', 'Prompt') : tr('资料', 'Source')),
           ),
-          h('p', null, excerpt.slice(0, 180), start + 180 < item.text.length ? '…' : ''),
+          h('p', null, start ? '…' : '', excerpt.slice(0, 180), start + 180 < item.text.length ? '…' : ''),
+          item.text.length>180 && h('details', {className:c('source-preview')},h('summary',null,tr('查看全文','Full text')),h('p',null,item.text)),
           line(
-            btn(tr('编辑', 'Edit'), () => {
+            !item.sourceKey && !editing && btn(tr('编辑', 'Edit'), () => {
+              setCategory(item.category || '');
               setEditing(item);
               setTitle(item.title);
               setText(item.text);
               setKind(item.prompt ? 'prompt' : 'reference');
             }),
-            removing === item
+            !item.sourceKey && !editing && (removing === item
               ? h(
                   React.Fragment,
                   null,
@@ -195,87 +260,122 @@ export function createAtelier(
                     setRemoving(null);
                   }),
                 )
-              : btn(tr('移除', 'Remove'), () => setRemoving(item)),
-            item.prompt
+              : btn(tr('移除', 'Remove'), () => setRemoving(item))),
+            !editing && (item.prompt
               ? btn(tr('追加到输入框', 'Append to brief'), () => prompt(item.text), primary)
               : btn(
                   item.text.length > 1200 ? tr('引用匹配片段', 'Attach excerpt') : tr('引用资料', 'Attach'),
                   () => attach('【' + item.title + '】\n' + excerpt),
                   primary,
-                ),
+                )),
           ),
         ),
       ),
+      results.length>limit && btn(tr('显示更多','Show more'),()=>setLimit(limit+12)),
     );
   }
 
-  function StyleReview({ tr, note, input, account, prompt, items }) {
-    const [body, setBody] = useState(note?.body || input);
+  const VoicePanel=createVoicePanel(React,{c,btn,field,hint,line,primary,analyzeVoiceSamplesLocal});
+  function StyleReview({ tr, note, input, account, prompt, items, memory, model, state, platform, hold }) {
+    const [body, setBody] = useState(() => (note?.body || input || '').replace(/\r\n?/g,'\n'));
+    const editor = React.useRef(null);
+    const [group, choose] = useState('all');
+    const [limit, more] = useState(10);
+    const locate = ({start,end}) => {
+      const field = editor.current;
+      field.focus({preventScroll:true});
+      field.setSelectionRange(start,end);
+      field.scrollIntoView({block:'center'});
+      // Measure wrapping at the actual text width, including manual line breaks.
+      const mirror = field.cloneNode();
+      mirror.removeAttribute('id');
+      mirror.setAttribute('aria-hidden','true');
+      Object.assign(mirror.style,{position:'absolute',visibility:'hidden',height:'0',minHeight:'0',width:field.offsetWidth+'px',overflowY:'scroll'});
+      field.after(mirror);
+      mirror.value = field.value.slice(0,start)+'|';
+      field.scrollTop = Math.max(0,mirror.scrollHeight-field.clientHeight/2);
+      mirror.remove();
+    };
     const signals = useMemo(() => proseSignals(body), [body]);
     const [samples, setSamples] = useState([]);
     const dna = useMemo(
-      () => (samples.length ? analyzeVoiceSamplesLocal(samples) : account?.voiceDna),
-      [samples, account],
+      () => (samples.length ? analyzeVoiceSamplesLocal(samples.map(x=>x.text)) :
+        memory.record.voice?.enabled ? {...memory.record.voice,promptRule:memory.record.voice.rule} : account?.voiceDna),
+      [samples, account, memory.record.voice],
     );
     const actions = {
+      opening: tr('连续三句开头相似。保留有意的排比，或换一个主语。','Three similar openings. Keep deliberate parallelism or vary the subject.'),
+      premise: tr('开篇直接给出结论，检查是否缺少前提。','Check whether the opening conclusion needs a premise.'),
+      transition: tr('前后两句连续使用连接词，检查转折或因果关系。','Check the adjacent transitions for a clear contrast or cause.'),
+      pair: tr('出现了“一方面”，检查另一面是否交代清楚。','Check whether the other side of this argument is covered.'),
       repeat: tr('句子重复，考虑删去一处', 'Repeated sentence. Keep one occurrence.'),
       filler: tr('删去套话，直接写场景或判断', 'Start with the scene or claim.'),
       abstract: tr('用具体动作和结果解释概念', 'Describe the action and outcome.'),
       claim: tr('核对依据，写明适用条件', 'Check evidence and qualify the claim.'),
       long: tr('句子偏长，尝试按意思拆分', 'Split this long sentence.'),
     };
+    const groups = [
+      ['all',tr('全部','All')],
+      ['style',tr('套话与空泛','Stock phrases'),['filler','abstract']],
+      ['repeat',tr('重复表达','Repetition'),['repeat','opening']],
+      ['flow',tr('逻辑衔接','Flow'),['premise','transition','pair']],
+      ['clarity',tr('断言与长句','Clarity'),['claim','long']],
+    ];
+    const visible = reasons => reasons ? signals.issues.filter(x=>reasons.includes(x.reason)) : signals.issues;
+    const filtered = visible(groups.find(g=>g[0]===group)[2]);
+    const source = body === note?.body || body === input ? '' : body;
+    const reviewFlow = () => prompt([
+      tr('请只审阅这篇稿件的逻辑，不改写全文。先概括中心结论，再逐段核查论点与证据是否匹配、因果是否成立、概念是否前后一致、段落间是否缺少过渡。只列出有原文依据的关键问题，最多 5 条。每条标明段落、引用原句、说明缺口，给出具体的补证建议或过渡句。不虚构数据，无法核实的事实标注待核实。若没有明显问题，请直接说明。',
+        'Review the argument without rewriting the draft. Summarize its central claim. Check evidence, causality, consistency and transitions. Report up to five supported issues with paragraph number, quotation, gap and a specific fix. Flag unverifiable claims, never invent data, and say if no significant issues are found.'),
+      source,
+    ].filter(Boolean).join('\n\n'));
+    const polish = issue => prompt([
+      tr('只修改目标句，保留事实、语气和原意。先给出修改稿，再简述理由。若缺少依据，请指出缺口，不虚构细节。','Revise only the target sentence, preserving facts and tone. Give the revision and a short reason. Flag missing evidence without inventing details.'),
+      dna?.promptRule,
+      actions[issue.reason],
+      issue.related && tr('对照句：','Compare: ')+issue.related.text.slice(0,500),
+      tr('目标句：','Target: ')+issue.text,
+    ].filter(Boolean).join('\n'));
     const refs = items.filter((x) => !x.prompt && x.text.length >= 40);
     return h(
       'section',
       null,
       hint(
         tr(
-          '只在本机分析句式。选择自己的旧作来比较节奏，结果供编辑参考。',
-          'Local editing hints. Compare cadence with your own previous work.',
+          '本机检查写作习惯，不判断是否由 AI 生成。此处编辑的是临时副本，关闭前可导出修改。',
+          'Local editing hints cannot identify AI authorship. Export changes before closing this temporary draft.',
         ),
       ),
-      field(tr('粘贴或编辑待检查的正文', 'Paste or edit your draft'), body, setBody, { rows: 6, maxLength: 200000 }),
+      field(tr('粘贴或编辑待检查的正文', 'Paste or edit your draft'), body, value => { setBody(value); more(10); }, { ref:editor, rows: 6, maxLength: 200000 }),
       stats([
         [tr('句数', 'Sentences'), signals.count],
         [tr('平均句长', 'Avg. length'), signals.average],
         [tr('样本句长', 'Sample length'), dna?.avgSentenceLen ?? '—'],
         [tr('编辑建议', 'Suggestions'), signals.issues.length],
       ]),
-      refs.length
-        ? h(
-            'details',
-            null,
-            h('summary', null, tr('从知识库选择文风样本', 'Select writing samples') + ' · ' + samples.length + '/10'),
-            ...refs.map((r, i) =>
-              h(
-                'label',
-                { key: i },
-                h('input', {
-                  type: 'checkbox',
-                  checked: samples.includes(r.text),
-                  disabled: samples.length >= 10 && !samples.includes(r.text),
-                  onChange: (e) =>
-                    setSamples(e.target.checked ? [...samples, r.text] : samples.filter((v) => v !== r.text)),
-                }),
-                r.title,
-              ),
-            ),
-          )
-        : hint(
-            tr(
-              '可在知识库保存自己的文章作为样本，每篇至少 40 字。',
-              'Save your own articles in Sources as samples, at least 40 characters each.',
-            ),
-          ),
+      h(VoicePanel,{key:memory.id,tr,model,state,account,platform,memory,items:refs,body,hold,samples,setSamples}),
       dna && hint([dna.cadence, dna.argumentStyle].filter(Boolean).join(' · ')),
-      ...signals.issues
-        .slice(0, 20)
-        .map(({ text, reason }, i) =>
-          h('article', { className: c('qa-box'), key: i }, h('strong', null, actions[reason]), h('p', null, text)),
-        ),
+      line(
+        btn(tr('加入 AI 逻辑审阅要求','Append AI logic review'), reviewFlow, {disabled:!body.trim()}),
+        btn(tr('导出副本','Export copy'), () => downloadTextFile('quillaxis-review.txt',body,'text/plain;charset=utf-8'), {disabled:!body.trim()}),
+        h('small',null,tr('手动发送后才会调用模型','AI runs only when you send.'))),
+      h('div',{className:c('review-tabs'),role:'group','aria-label':tr('建议分类','Filter suggestions')},
+        ...groups.map(([id,label,reasons])=>btn(label+' '+visible(reasons).length,()=>{choose(id);more(10);},{key:id,'aria-pressed':group===id}))),
+      body.trim() && !filtered.length && hint(tr('当前范围没有匹配的提示。','No matching hints in this view.')),
+      ...filtered.slice(0,limit).map((issue) =>
+        h('article',{className:c('qa-box'),key:issue.start+'-'+issue.reason},
+          line(h('small',null,tr('第 ','Sentence ')+issue.number+tr(' 句','')),
+            issue.evidence && h('b',{className:c('review-hit')},issue.evidence),
+            h('strong',null,actions[issue.reason])),
+          h('p',null,issue.text.length>260?issue.text.slice(0,260)+'…':issue.text),
+          line(btn(tr('定位原句','Locate'),()=>locate(issue)),
+            issue.related && btn(tr('对照第 ','Compare #')+issue.related.number+tr(' 句',''),()=>locate(issue.related)),
+            btn(tr('加入单句润色要求','Append sentence brief'),()=>polish(issue))))),
+      filtered.length>limit && btn(tr('再看 10 条','Show 10 more'),()=>more(limit+10)),
+      hint(tr('润色要求只加入输入框，发送前可以修改。整体润色会带上当前筛选的前 6 条建议。','Review the brief before sending. The full revision includes the first six filtered suggestions.')),
       line(
         btn(
-          tr('将润色要求加入输入框', 'Append revision brief'),
+          tr('加入整体润色要求', 'Append revision brief'),
           () =>
             prompt(
               [
@@ -284,8 +384,8 @@ export function createAtelier(
                   'Polish this text. Keep my voice and facts. Use specific actions without inventing details.',
                 ),
                 dna?.promptRule,
-                ...signals.issues.slice(0, 6).map((x) => actions[x.reason] + ' ' + x.text.slice(0, 60)),
-                body === note?.body ? '' : body,
+                ...filtered.slice(0, 6).map((x) => actions[x.reason] + ' ' + x.text.slice(0, 60)),
+                source,
               ]
                 .filter(Boolean)
                 .join('\n'),
@@ -425,17 +525,11 @@ export function createAtelier(
     );
   }
 
-  function DataDesk({ tr, model, state, note, platform, report, prompt }) {
-    const [scope, setScope] = useState(platform);
-    const [owner, setOwner] = useState('');
-    const [id, setId] = useState(note?.id || '');
-    const [draft, setDraft] = useState(null);
-    const [values, setValues] = useState({});
-    const [saving, setSaving] = useState(false);
-    const posts = state.notes.filter((n) => n.platform === scope && (!owner || n.accountId === owner));
-    const totals = publicationTotals(posts);
-    const current = posts.find((n) => n.id === id) || totals.rows[0] || posts[0];
-    const wc = scope === 'wechat';
+  function SnapshotEditor({tr,model,current,report,saving,setSaving}) {
+    const [draft,setDraft]=useState(null);
+    const [values,setValues]=useState({});
+    const [saved,showSaved]=useState(false);
+    const wc=current.platform==='wechat';
     const fields = [
       ['views', tr('阅读量', 'Views')],
       ['likes', tr('点赞', 'Likes')],
@@ -475,7 +569,10 @@ export function createAtelier(
       };
     }, [current?.id]);
     const history = [...(draft?.metricsHistory || []), draft?.metrics].filter(Boolean);
-    const max = Math.max(1, ...history.map((x) => x.views || 0));
+    const [metric,chooseMetric]=useState('views');
+    const points=snapshotPoints(history,metric);
+    const percent=fields.find(([key])=>key===metric)?.[1].includes('%');
+    const max = Math.max(1, ...points.map(x=>x.value||0));
     const submit = async (e) => {
       e.preventDefault();
       setSaving(true);
@@ -488,7 +585,7 @@ export function createAtelier(
         }
         const next = await model.recordMetrics(draft, metrics);
         setDraft(next);
-        setId(next.id);
+        showSaved(true);
         setValues(next.metrics);
       } catch (err) {
         report(err.message);
@@ -496,117 +593,13 @@ export function createAtelier(
         setSaving(false);
       }
     };
-    const exportRows = () => {
-      const data = [
-        [tr('作品', 'Post'), ...fields.map((f) => f[1]), tr('记录时间', 'Recorded')],
-        ...totals.rows.map((n) => [n.title, ...fields.map(([k]) => n.metrics[k]), n.metrics.recordedAt]),
-      ];
-      downloadTextFile(
-        scope + '-metrics.csv',
-        '\ufeff' +
-          data
-            .map((r) =>
-              r
-                .map(
-                  (v) =>
-                    '"' +
-                    String(v ?? '')
-                      .replace(/^[\s]*[=+\-@]/, "'$&")
-                      .replaceAll('"', '""') +
-                    '"',
-                )
-                .join(','),
-            )
-            .join('\r\n'),
-        'text/csv;charset=utf-8',
-      );
-    };
-    return h(
-      'section',
-      null,
-      line(
-        select(
-          tr('平台', 'Platform'),
-          [
-            ['xiaohongshu', tr('小红书', 'RedNote')],
-            ['wechat', tr('公众号', 'WeChat')],
-          ],
-          scope,
-          setScope,
-          saving,
-        ),
-        select(
-          tr('账号', 'Account'),
-          [['', tr('所有账号', 'All accounts')], ...state.accounts.map((a) => [a.id, a.name])],
-          owner,
-          setOwner,
-          saving,
-        ),
-        btn(tr('导出 CSV', 'Export CSV'), exportRows, { disabled: !totals.rows.length }),
-      ),
-      stats([
-        [tr('已录入作品', 'Measured'), totals.rows.length],
-        [tr('总阅读', 'Views'), totals.views],
-        [tr('总点赞', 'Likes'), totals.likes],
-        wc ? [tr('总分享', 'Shares'), totals.shares] : [tr('总收藏', 'Saves'), totals.saves],
-      ]),
-      hint(
-        tr(
-          '仅统计当前已填阅读量的作品，每篇计一次。点击作品查看或更新数据。',
-          'Totals use current records with view counts. Select a post to update its metrics.',
-        ),
-      ),
-      ...totals.rows
-        .slice(0, 5)
-        .map((n) =>
-          btn(
-            h(
-              React.Fragment,
-              null,
-              h('span', null, n.title || '—'),
-              h('meter', { min: 0, max: Math.max(totals.rows[0].metrics.views, 1), value: n.metrics.views }),
-              n.metrics.views.toLocaleString(),
-            ),
-            () => setId(n.id),
-            { key: n.id, disabled: saving, className: c('qa-rank'), 'aria-pressed': current?.id === n.id },
-          ),
-        ),
-      !!totals.rows.length &&
-        btn(tr('用数据规划下周选题', 'Plan next week from results'), () =>
-          prompt(
-            tr(
-              '根据以下作品最近的累计数据规划下周选题。说明样本量与局限，不把相关性当因果。',
-              'Plan next week from cumulative totals. Mention sample size and limitations.',
-            ) +
-              '\n' +
-              totals.rows
-                .slice(0, 20)
-                .map(
-                  (n) =>
-                    n.title +
-                    ' · ' +
-                    fields
-                      .filter(([k]) => n.metrics[k] != null)
-                      .map(([k, label]) => label + ' ' + n.metrics[k])
-                      .join(' / '),
-                )
-                .join('\n'),
-          ),
-        ),
-      current
-        ? select(
-            tr('选择作品', 'Choose post'),
-            posts.map((n) => [n.id, n.title || '—']),
-            current.id,
-            setId,
-            saving,
-          )
-        : hint(tr('还没有作品，请先保存草稿或切换账号。', 'Save a draft or change accounts.')),
+    return h('section',null,
+      saved && h('small',{role:'status'},tr('已保存本次快照','Snapshot saved')),
       draft &&
         draft.id === current?.id &&
         h(
           'form',
-          { onSubmit: submit, className: c('qa-box') },
+          { onSubmit: submit, className: c('qa-box'),onChange:e=>{if(e.target.tagName!=='SELECT')showSaved(false);} },
           h(
             'div',
             { className: c('qa-fields') },
@@ -620,42 +613,35 @@ export function createAtelier(
                   min: 0,
                   max: label.includes('%') ? 100 : 100000000,
                   step: label.includes('%') ? 0.01 : 1,
-                  required: k === 'views',
+                  required: k === 'views',disabled:saving,
                 }),
               ),
             ),
           ),
           field(tr('复盘心得', 'Notes'), values.memo || '', (memo) => setValues({ ...values, memo }), {
             rows: 2,
-            maxLength: 2000,
+            maxLength: 2000, disabled:saving,
           }),
           line(
             h('button', { type: 'submit', ...primary, disabled: saving }, tr('保存本次快照', 'Save snapshot')),
             hint(tr('保留最近 90 条历史记录', 'Keeps up to 90 earlier records')),
           ),
-          !!history.length &&
-            h(
-              'details',
-              { open: true },
-              h('summary', null, tr('阅读量变化', 'View history') + ' · ' + history.length),
-              ...history
-                .slice()
-                .reverse()
-                .map((x, i) =>
-                  h(
-                    'div',
-                    { className: c('qa-rank'), key: i },
-                    h('span', null, x.recordedAt ? new Date(x.recordedAt).toLocaleString() : '—'),
-                    h('meter', { min: 0, max, value: x.views || 0 }),
-                    x.views ?? '—',
-                  ),
-                ),
-            ),
+          !!history.length && h('details',{open:true},
+            h('summary',null,tr('快照趋势','Snapshot history')+' · '+history.length),
+            line(select(tr('趋势指标','History metric'),fields,metric,chooseMetric)),
+            ...points.map(({value,change,at},i)=>h('div',{className:c('qa-rank'),key:i},
+              h('span',null,at?/^\d{4}-\d\d-\d\d$/.test(at)?at:new Date(at).toLocaleString():'—'),
+              value===null?h('span'):h('meter',{min:0,max,value}),
+              value===null?'—':value.toLocaleString()+(percent?'%':''),
+              change!==null&&h('small',null,tr('较上次 ','Change ')+(change>0?'+':'')+change.toLocaleString(undefined,{maximumFractionDigits:2})+(percent?tr(' 个百分点',' pp'):''))))),
         ),
     );
   }
 
+  const DataDesk=createDataCenter(React,{c,btn,line,hint,primary,select,field,downloadTextFile,SnapshotEditor});
+  const Series = createSeriesPanel(React,{c,btn,line,hint,primary,field,select,readLocalVault});
   return function Atelier({
+    onOpenNote, memory, clip, standalone=false,session,
     pane,
     open,
     close,
@@ -670,12 +656,13 @@ export function createAtelier(
     onAttach,
   }) {
     const [error, report] = useState('');
+    const [working, hold] = useState(false);
     const [visited, setVisited] = useState([]);
     useEffect(() => {
       setVisited((ids) => (!pane ? [] : ids.includes(pane) ? ids : [...ids, pane]));
     }, [pane]);
     const tr = (zh, en) => (t('platformXhs') === '小红书' ? zh : en);
-    const label = { shelf: t('qaShelf'), style: t('qaStyle'), data: t('qaData'), compare: t('qaCompare') };
+    const label = { series:t('qaSeries'), shelf: t('qaShelf'), style: t('qaStyle'), data: t('qaData'), compare: t('qaCompare') };
     const props = {
       tr,
       note,
@@ -685,6 +672,8 @@ export function createAtelier(
       account,
       platform,
       report,
+      hold, t, memory, clip, standalone,session,
+      visit: id=>{close();onOpenNote(id);},
       attach: (s) => {
         if (onAttach(s)) close();
         else report(tr('参考素材超过 60,000 字。', 'References exceed 60,000 characters.'));
@@ -705,9 +694,13 @@ export function createAtelier(
     useEffect(() => {
       report('');
     }, [pane]);
+    if(standalone)return h('section',{className:c('qa-panel')+' '+c('dc-page')},
+      h('div',{className:c('dc-title')},h('h2',null,tr('创作数据中心','Creator analytics')),
+        h('small',null,tr('本机作品与手动录入的快照','Local posts and manual snapshots'))),
+      error&&h('p',{role:'alert'},error),h(DataDesk,props));
     return h(RootModalPortal, {
       open: !!pane,
-      onEscape: close,
+      onEscape: working ? ()=>{} : close,
       render: () =>
         h(
           'div',
@@ -720,20 +713,20 @@ export function createAtelier(
               null,
               h('span', null, 'QUILLAXIS'),
               h('strong', null, label[pane]),
-              btn(h(Icon, { kind: 'close', size: 18 }), close, { 'aria-label': t('close') }),
+              btn(h(Icon, { kind: 'close', size: 18 }), close, { disabled:working,'aria-label': t('close') }),
             ),
             h(
               'nav',
               null,
               ...Object.entries(label).map(([id, name]) =>
-                btn(name, () => open(id), { key: id, 'aria-pressed': id === pane }),
+                btn(name, () => open(id), { disabled:working,key: id, 'aria-pressed': id === pane }),
               ),
             ),
             error && h('p', { role: 'alert' }, error),
             h(
               'div',
-              { className: c('qa-body'), key: account?.id || 'default' },
-              ...Object.entries({ shelf: Shelf, style: StyleReview, data: DataDesk, compare: Comparison }).map(
+              { className: c('qa-body'), key: memory.id },
+              ...Object.entries({ series:Series, shelf: Shelf, style: StyleReview, data: DataDesk, compare: Comparison }).map(
                 ([key, Component]) =>
                   (key === pane || visited.includes(key)) &&
                   h(
@@ -745,106 +738,6 @@ export function createAtelier(
                     }),
                   ),
               ),
-            ),
-          ),
-        ),
-    });
-  };
-}
-
-export function createQuickFind(React, { c, Icon, RootModalPortal }) {
-  const { createElement: h, useState, useEffect } = React;
-  return function QuickFind({ model, t, commands, onSelect, close }) {
-    const [query, setQuery] = useState('');
-    const [matches, setMatches] = useState([]);
-    const [status, setStatus] = useState('');
-    const term = query.trim().toLowerCase();
-    useEffect(() => {
-      setMatches([]);
-      if (!term) {
-        setStatus('');
-        return;
-      }
-      setStatus(t('busy'));
-      let active = true;
-      const timer = setTimeout(async () => {
-        try {
-          const notes = await model.searchText(term);
-          if (active) {
-            setMatches(notes);
-            setStatus('');
-          }
-        } catch (error) {
-          if (active) setStatus(error.message);
-        }
-      }, 180);
-      return () => {
-        active = false;
-        clearTimeout(timer);
-      };
-    }, [term]);
-    const rows = commands
-      .filter((x) => x.name.toLowerCase().includes(term))
-      .concat(
-        matches.map((n) => ({
-          name: n.title || t('untitled'),
-          sub: n.excerpt,
-          icon: n.platform === 'wechat' ? 'wechat' : 'images',
-          run: () => onSelect(n.id),
-        })),
-      );
-    const go = (row) => {
-      close();
-      row.run();
-    };
-    return h(RootModalPortal, {
-      onEscape: close,
-      render: () =>
-        h(
-          'div',
-          { className: c('modal-backdrop') },
-          h(
-            'section',
-            {
-              role: 'dialog',
-              'aria-modal': true,
-              'aria-label': t('qaFind'),
-              className: c('qa-panel') + ' ' + c('qa-find'),
-              onKeyDown: (e) => {
-                if (!['ArrowDown', 'ArrowUp'].includes(e.key)) return;
-                const all = [...e.currentTarget.querySelectorAll('input,article button')];
-                e.preventDefault();
-                all[(all.indexOf(e.target) + (e.key === 'ArrowUp' ? -1 : 1) + all.length) % all.length].focus();
-              },
-            },
-            h(
-              'header',
-              null,
-              h('input', {
-                type: 'search',
-                value: query,
-                maxLength: 160,
-                placeholder: t('qaFindHint'),
-                'aria-label': t('qaFindHint'),
-                onChange: (e) => setQuery(e.target.value),
-                onKeyDown: (e) => {
-                  if (e.key === 'Enter' && !e.nativeEvent?.isComposing && rows.length) go(rows[0]);
-                },
-              }),
-              h('button', { type: 'button', 'aria-label': t('close'), onClick: close }, 'Esc'),
-            ),
-            h(
-              'article',
-              { className: c('qa-body') },
-              ...rows.map((row, i) =>
-                h(
-                  'button',
-                  { type: 'button', key: i, onClick: () => go(row) },
-                  h(Icon, { kind: row.icon, size: 16 }),
-                  h('span', null, row.name, row.sub && h('small', null, row.sub)),
-                ),
-              ),
-              h('p', { role: 'status' }, status || (!rows.length ? t('worksRailNoMatch') : '')),
             ),
           ),
         ),

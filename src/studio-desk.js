@@ -1,3 +1,46 @@
+import { taskQueueView } from './model.js';
+import { dayKey } from './organizer.js';
+
+// Treat scheduled dates as local calendar days, just like the calendar.
+export function deskAgenda(posts, runs, details, isRunning, now = new Date()) {
+  const today = dayKey(now);
+  const notes = new Map(posts.map(post => [post.id, post]));
+  const { rows, counts, pending } = taskQueueView(runs, { details, order: 'newest' });
+  const scheduled = deskResults(posts, 'schedule', {}).filter(post => post.scheduledAt.slice(0, 10) === today);
+  const available = post => !post.wechatDraft?.mediaId && !isRunning(post.id);
+  const ready = posts.filter(post => post.status === 'ready' && !post.wechatDraft?.mediaId);
+  const actions = [];
+  const seen = new Set();
+  function add(kind, note, run) {
+    const key = run ? 'run:' + run.id : note && 'post:' + note.id;
+    if (!key || seen.has(key)) return;
+    seen.add(key);
+    actions.push({ kind, key, note, run });
+  }
+  const confirm = rows.find(run => run.status === 'awaiting-confirm');
+  if (confirm) add('confirm', notes.get(confirm.noteId), confirm);
+  add('schedule', scheduled.find(available));
+  const latest = new Set();
+  const candidates = rows.filter(run => {
+    const note = notes.get(run.noteId);
+    if (run.noteId && (!note || note.status === 'published' || !available(note))) return false;
+    if (note) {
+      const key = JSON.stringify([note.id, run.stage]);
+      if (latest.has(key)) return false;
+      latest.add(key);
+    }
+    const date = new Date(run.updatedAt || run.createdAt);
+    return dayKey(date) === today;
+  });
+  const failed = candidates.find(run => ['failed', 'interrupted', 'unknown'].includes(run.status));
+  if (failed) add('attention', notes.get(failed.noteId), failed);
+  const output = candidates.find(run => run.status === 'completed' && pending(run));
+  if (output) add('unadopted', notes.get(output.noteId), output);
+  add('writing', posts.find(post => post.status === 'writing' && available(post) && !seen.has('post:' + post.id)));
+  add('ready', ready.find(post => available(post) && !seen.has('post:' + post.id)));
+  return { today, actions, counts: { ...counts, schedule: scheduled.length, ready: ready.length } };
+}
+
 // Home and writing desk share the same composer and note actions.
 export function deskResults(posts, filter, items) {
   if (filter === 'favorites') return posts.filter((n) => items[n.id]?.star);
@@ -13,15 +56,27 @@ export function createStudioDesk(React, { c, Icon, assetUrl, inkLandscape, useIn
   const landscape = () => inkLandscape(h, c('qa-landscape'));
   const Landscape = React.memo ? React.memo(landscape) : landscape;
   const tools = [
+    ['series', 'qaSeries', 'spark'],
     ['shelf', 'qaShelf', 'book'],
-    ['compare', 'qaCompare', 'layers'],
     ['style', 'qaStyle', 'studio'],
-    ['data', 'qaData', 'trend'],
+    ['compare', 'qaCompare', 'layers'],
   ];
 
+  function useDeskDate() {
+    const [today, setToday] = useState(() => new Date());
+    React.useEffect(() => {
+      const now = new Date();
+      const next = new Date(now.getFullYear(), now.getMonth(), now.getDate() + 1);
+      const refresh = () => setToday(new Date());
+      const timer = setTimeout(refresh, next.getTime() - now.getTime() + 100);
+      window.addEventListener('focus', refresh);
+      return () => { clearTimeout(timer); window.removeEventListener('focus', refresh); };
+    }, [today]);
+    return today;
+  }
   function Heading({ t }) {
     const cn = t('platformXhs') === '小红书';
-    const today = new Date();
+    const today = useDeskDate();
     const date = today.toLocaleDateString(cn ? 'zh-CN' : 'en-US', { month: 'long', day: 'numeric', weekday: 'long' });
     return h(
       'header',
@@ -104,14 +159,49 @@ export function createStudioDesk(React, { c, Icon, assetUrl, inkLandscape, useIn
     );
   }
 
-  function Recents({ t, posts, open, showAll, formatDate, isRunning, session }) {
+  function Agenda({ t, posts, runs, details, open, showAll, isRunning, openTasks, stageLabel }) {
+    const now = useDeskDate();
+    const { today, actions, counts } = deskAgenda(posts, runs, details, isRunning, now);
+    const [choice, choose] = useState(null);
+    const index = Math.max(0, actions.findIndex(item => item.key === choice?.key && choice.day === today));
+    const current = actions[index];
+    const labels = { writing: 'qaContinue', schedule: 'qaToday', ready: 'ready', confirm: 'taskConfirm',
+      attention: 'taskAttention', unadopted: 'qaPending' };
+    const visit = (kind, id) => {
+      if (kind === 'schedule' || kind === 'ready') showAll(kind, today);
+      else openTasks(kind, id);
+    };
+    const task = current?.run;
+    const title = current?.note?.title || (task && (details[task.id]?.result?.title || task.result?.title ||
+      task.input?.brief || stageLabel(task.stage))) || t('untitled');
+    const time = current?.kind === 'schedule' ? current.note.scheduledAt.slice(11,16) : '';
+    const categories = ['schedule', 'ready', 'confirm', 'unadopted', 'attention']
+      .filter(kind => counts[kind] || (posts.length && ['schedule', 'ready'].includes(kind)));
+    if (!current && !categories.length) return null;
+    return h('div', { className: c('qa-today'), role: 'group', 'aria-label': t('deskAgenda') },
+      current && h('div', { className: c('desk-reminder') },
+        h('button', { type: 'button', title, onClick: () => task ? visit(current.kind, task.id) : open(current.note.id) },
+          icon(task ? 'tasks' : current.kind === 'schedule' ? 'calendar' : 'text', 15),
+          h('span', null, [t(labels[current.kind]), time].filter(Boolean).join(' ')),
+          h('strong', null, title), icon('right', 13)),
+        actions.length > 1 && h('button', { type: 'button', title: t('deskNext'), 'aria-label': t('deskNext'),
+          onClick: () => choose({ day: today, key: actions[(index + 1) % actions.length].key }) },
+          (index + 1) + '/' + actions.length, icon('refresh', 12))),
+      h('div', { className: c('desk-links') }, ...categories.map(kind =>
+        h('button', { key: kind, type: 'button', onClick: () => visit(kind) },
+          t(labels[kind]), h('b', null, counts[kind])))));
+  }
+
+  function Recents({ t, posts, open, showAll, formatDate, isRunning, session, runs, details, openTasks, stageLabel }) {
     const [filter, setFilter] = useState(session?.current.recent || 'all');
     const { items } = useIndex();
-    if (!posts.length) return null;
+    const agenda = h(Agenda, { t, posts, runs, details, open, showAll, isRunning, openTasks, stageLabel });
+    if (!posts.length) return runs.length ? agenda : null;
     const visible = deskResults(posts, filter, items).slice(0, 3);
     return h(
       'section',
       { className: c('desk-recent') },
+      agenda,
       h(
         'header',
         null,

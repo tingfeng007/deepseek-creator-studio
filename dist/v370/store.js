@@ -169,7 +169,16 @@ const modelRouteSchema = z.object({ provider: text(300), model: text(300), reaso
 export const settingsSchema = z.object({ revision: revisionSchema.optional(), image: imageSettingsSchema, text: modelRouteSchema, review: modelRouteSchema.optional(), wechat: wechatSettingsSchema.optional(), providers: z.array(agentProviderSchema).max(30).optional() }).strict();
 const storedSettingsSchema = settingsSchema.extend({ tts: z.record(z.string(), z.unknown()).optional() }).strict();
 export const DEFAULT_SETTINGS = { revision: 1, image: { baseUrl: 'https://api.openai.com/v1', model: 'gpt-image-1', size: '1024x1536', quality: 'auto' }, text: { provider: '', model: '' } };
-export const assetSchema = z.object({ id: idSchema, noteId: idSchema, pageId: text(100).min(1), kind: z.enum(['raw', 'composed', 'upload']), mime: text(100).min(1), width: z.number().int().positive(), height: z.number().int().positive(), createdAt: z.string().datetime(), data: z.string().min(1).max(100000000), generation: z.object({ mode: z.enum([NATIVE_TEMPLATE, EDITORIAL_TEMPLATE, HYBRID_TEMPLATE]), contentHash: z.string().regex(/^[a-f0-9]{64}$/) }).strict().optional() }).strict();
+const coverColor = z.string().regex(/^#[0-9a-f]{6}$/i).optional();
+const coverPercent = z.number().int().min(0).max(100).optional();
+const coverStyle = z.object({
+  layout: z.number().int().min(0).max(2),
+  font: z.enum(['', 'sans', 'serif', 'kai']).optional(),
+  align: z.enum(['left', 'center', 'right']).optional(),
+  paper: coverColor, ink: coverColor, accent: coverColor,
+  y: coverPercent, tint: coverPercent,
+}).strict();
+export const assetSchema = z.object({ coverStyle: coverStyle.optional(), backgroundId: idSchema.optional(), id: idSchema, noteId: idSchema, pageId: text(100).min(1), kind: z.enum(['raw', 'composed', 'upload']), mime: text(100).min(1), width: z.number().int().positive(), height: z.number().int().positive(), createdAt: z.string().datetime(), data: z.string().min(1).max(100000000), generation: z.object({ mode: z.enum([NATIVE_TEMPLATE, EDITORIAL_TEMPLATE, HYBRID_TEMPLATE]), contentHash: z.string().regex(/^[a-f0-9]{64}$/) }).strict().optional() }).strict();
 const confirmationSchema = z.object({ note: noteSchema, image: imageSettingsSchema.extend({ hasKey: z.boolean() }).strict(), requests: z.array(z.object({ pageId: text(100), model: text(300), prompt: text(30000), n: z.literal(1), size: text(100).optional(), quality: text(100).optional() }).strict()).max(100) }).strict();
 export const recipeSchema = z.enum(['auto', 'tutorial', 'explainer', 'comparison', 'checklist', 'experience']);
 const runInputSchema = z.object({ platform: z.enum(PLATFORMS).optional(), brief: text(50000).optional(), instruction: text(20000).optional(), recipe: recipeSchema.optional(), creativeMode: z.enum(['free', 'structured']).optional(), visualMode: z.enum(['studio', 'ai-svg']).optional(), visualStrategy: z.enum(VISUAL_STRATEGIES).optional(), materials: text(20000).optional(), pageCount: z.number().int().min(3).max(20).optional(), pageId: text(100).min(1).optional(), missingOnly: z.boolean().optional(), liveSearch: z.boolean().optional(), resumeFromRunId: idSchema.optional(), snapshot: confirmationSchema.optional() }).strict();
@@ -235,7 +244,7 @@ export const domainSpec = {
 const request = (action, shape = {}) => z.object({ action: z.literal(action), ...shape }).strict();
 const pagination = { offset: z.number().int().min(0).default(0), limit: z.number().int().min(1).max(200).default(100) };
 export const requestSchema = z.discriminatedUnion('action', [
-  request('notes.search',{query:text(160).min(1)}),
+  request('notes.search',{query:text(160).min(1),idsOnly:z.boolean().optional()}),
   request('list', pagination), request('read', { id: idSchema }),
   request('create', { platform: z.enum(PLATFORMS).optional(), title: text(500).optional(), idea: text(50000).optional(), digest: text(600).optional(), author: text(120).optional(), accountId: idSchema.optional(), design: designSchema.optional() }),
   request('duplicate', { id: idSchema, targetPlatform: z.enum(PLATFORMS).optional(), keepMedia: z.boolean().optional() }),
@@ -262,6 +271,10 @@ export const requestSchema = z.discriminatedUnion('action', [
   request('run.start', { stage: z.enum(STAGES), noteId: idSchema.optional(), accountId: idSchema.optional(), ...runInputSchema.omit({ snapshot: true }).shape }),
   request('run.read', { id: idSchema }), request('run.cancel', { id: idSchema }), request('run.delete', { id: idSchema, discardOutput: z.boolean().optional() }), request('run.adopt', { id: idSchema, revision: revisionSchema.optional() }),
   request('images.confirm', { id: idSchema }), request('versions.list', { noteId: idSchema, ...pagination }), request('versions.restore', { id: idSchema, revision: revisionSchema }),
+  request('asset.coverRead', { noteId:idSchema, assetId:idSchema }),
+  request('asset.cover', { style:coverStyle.optional(), background:z.string().min(1).max(16777216).optional(),
+    reuseBackground:z.boolean().optional(), noteId:idSchema, revision:revisionSchema, heading:text(60).min(1), copy:text(140),
+    data:z.string().min(1).max(16777216) }),
   request('asset.restore', { noteId: idSchema, revision: revisionSchema, pageId: text(100).min(1),
     slot: z.enum(['assetId','rawAssetId','mediaAssetId','mediaAssetIdB']), data: z.string().min(1).max(16777216) }),
   request('asset.upload', { noteId: idSchema, pageId: text(100).min(1), data: z.string().min(1).max(18000000), slot: z.enum(['primary', 'secondary']).optional() }),
@@ -1092,6 +1105,60 @@ export class StudioService {
     if (request.action === 'prose.status') {
       return { status: this.proseStatus.get(request.requestId) || null };
     }
+    if (request.action === 'asset.coverRead') {
+      if (caller !== 'ui') fail('user-action-required', 'Open covers in the studio.');
+      const current = this.require('notes', request.noteId);
+      if (current.pages[0]?.assetId !== request.assetId) fail('conflict', 'Cover changed.');
+      const asset = this.getAsset(request.assetId);
+      if (!asset?.coverStyle || asset.noteId !== current.id) return { style:null };
+      const photo = asset.backgroundId && this.getAsset(asset.backgroundId);
+      if (asset.backgroundId && (!photo || photo.noteId !== current.id)) fail('not-found', 'Background missing.');
+      return { style:asset.coverStyle, ...(photo ? {background:photo.data} : {}) };
+    }
+    if (request.action === 'asset.cover') {
+      if (caller !== 'ui' || !userAction) fail('user-action-required', 'Apply a cover in the studio.');
+      if (!this.media?.importImage) fail('not-configured', 'Image service unavailable.');
+      const current = this.require('notes', request.noteId);
+      this.checkRevision(current, request.revision);
+      const page = { ...(current.pages[0] || {id:'cover'}), template:'cover', heading:request.heading, copy:request.copy };
+      delete page.rawAssetId;
+      if ((request.background || request.reuseBackground) && !request.style) fail('invalid-input','Missing style.');
+      let backgroundId, uploaded;
+      if (request.reuseBackground) {
+        const old = page.assetId && this.getAsset(page.assetId);
+        if (!old?.backgroundId || old.noteId !== current.id || request.background ||
+            this.getAsset(old.backgroundId)?.noteId !== current.id) fail('conflict','Background changed.');
+        backgroundId = old.backgroundId;
+      }
+      const asset = await this.media.importImage({note:current, page, kind:'composed', bytes:Buffer.from(request.data,'base64')});
+      try {
+        if (request.background) {
+          uploaded = await this.media.importImage({note:current, page, kind:'upload', bytes:Buffer.from(request.background,'base64')});
+          backgroundId = uploaded.id;
+        }
+        return await this.serial(async () => {
+          const latest = this.require('notes', request.noteId);
+          this.checkRevision(latest, request.revision);
+          if (request.style) {
+            const stored = this.require('assets',asset.id);
+            await this.table('assets').put(asset.id, validate(assetSchema,{
+              ...stored, coverStyle:request.style, ...(backgroundId ? {backgroundId} : {}),
+            }));
+          }
+          page.assetId = asset.id;
+          if (!isEditorialDesign(latest) && !isHybridDesign(latest)) page.rawAssetId = asset.id;
+          const note = this.checkNote({...latest, pages:[page,...latest.pages.slice(1)],
+            revision:latest.revision+1, updatedAt:now()});
+          await this.version(latest,'Before cover replacement');
+          await this.table('notes').put(note.id,note);
+          return {note};
+        });
+      } catch(error) {
+        if (uploaded) await this.removeRecord('assets',uploaded.id);
+        await this.removeRecord('assets',asset.id);
+        throw error;
+      }
+    }
     if (request.action === 'asset.restore') {
       if (caller !== 'ui' || !userAction) fail('user-action-required', 'Restore images in the studio.');
       if (!this.media?.importImage) fail('not-configured', 'Image service unavailable.');
@@ -1365,10 +1432,12 @@ export class StudioService {
         for (const [,note] of this.table('notes').entries()) {
           const value = [note.title,note.body,note.idea,...note.topics].find(s=>s?.toLowerCase().includes(q));
           if (!value) continue;
+          if(request.idsOnly){notes.push(note.id);continue;}
           const offset = Math.max(0,value.toLowerCase().indexOf(q)-25);
           notes.push({id:note.id,platform:note.platform,title:note.title,updatedAt:note.updatedAt,
             excerpt:value===note.title ? note.body.slice(0,90) : value.slice(offset,offset+90)});
         }
+        if(request.idsOnly)return {ids:notes};
         return {notes:notes.sort((a,b)=>b.updatedAt.localeCompare(a.updatedAt)).slice(0,60)};
       }
       case 'list': {

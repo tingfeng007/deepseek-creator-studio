@@ -1,8 +1,9 @@
+import { appendExtras, validateExtras, restoreExtras } from './backup-client.js';
 import { collectImages, archiveBase64 } from './workspace-zip.js';
 import { atelierKey, shelfItems } from './atelier.js';
 import { EDITORIAL_TEMPLATE, NATIVE_TEMPLATE, isEditorialDesign, isHybridDesign, isFullPageDesign, isFinishedPage, hasFinishedPages, selectRenderPages, VISUAL_ROLES, VISUAL_STYLES, resolveVisualStyle, applyVisualStyle } from './visual.js';
 import { noteReviewState } from './content-fingerprint.js';
-import { canCleanRun } from './run-cleanup.js';
+import { canCleanRun, protectRunOutput } from './run-cleanup.js';
 import { WECHAT_THEMES, WECHAT_LENGTH_TIERS, CONTENT_HOOK_LENSES, canonicalWeChatThemeId, resolveWeChatLayout, stripWeChatMarkup, extractWeChatViewpoints, recommendedWeChatPageCount } from './wechat-format.js';
 export { CONTENT_HOOK_LENSES };
 const ACTIVE_RUNS = new Set(['queued', 'running']);
@@ -904,6 +905,22 @@ export function createStudioModel(call, delay = 650) {
       }
       return false;
     },
+    async readCover(noteId, assetId) {
+      return request({action:'asset.coverRead',noteId,assetId}, {timeoutMs:30000});
+    },
+    async applyCover(source, heading, copy, bytes, style, background, reuseBackground) {
+      const id = source.id;
+      if (stopped || !await save(id)) return null;
+      const current = state.drafts[id]?.note;
+      if (!current || current.body !== source.body || current.title !== source.title ||
+          JSON.stringify(current.pages) !== JSON.stringify(source.pages)) return null;
+      const {note} = await request({action:'asset.cover', userAction:true, noteId:id, revision:current.revision,
+        ...(style ? {style} : {}), ...(background ? {background:archiveBase64(background)} : {}),
+        ...(reuseBackground ? {reuseBackground:true} : {}),
+        heading:heading.trim(), copy:copy.trim(), data:archiveBase64(bytes)}, {timeoutMs:60000});
+      acceptNote(note);
+      return note;
+    },
     async uploadPageMedia(noteId, pageId, data, slot = 'primary') {
       if (!noteId || !pageId || !data || stopped) return null;
       if (state.drafts[noteId]?.dirty && !await save(noteId)) return null;
@@ -1152,7 +1169,7 @@ export function createStudioModel(call, delay = 650) {
       if (!targetId) return false;
       try {
         const res = await request({ action: 'prose.cancel', requestId: targetId });
-        if (!stopped) {
+        if (!stopped && res?.cancelled) {
           const nextProse = { ...(state.proseTasks || {}) };
           delete nextProse[targetId];
           publish({
@@ -1347,7 +1364,7 @@ export function createStudioModel(call, delay = 650) {
         return null;
       }
     },
-    async exportWorkspaceData(includeImages = false) {
+    async exportWorkspaceData(includeImages = false, scope) {
       const fullNotes = [];
       const { notes, accounts } = await request({ action: 'state' });
       for (const item of notes) {
@@ -1374,11 +1391,27 @@ export function createStudioModel(call, delay = 650) {
         delete archive.art;
         data.novels.push(archive);
       }
+      if (scope) await appendExtras(data, fullNotes, scope, request);
       return data;
+    },
+    validateBackup(data) { return validateExtras(data, request); },
+    async searchLibrary(term) {
+      const {ids}=await request({action:'notes.search',query:term,idsOnly:true});
+      return new Set(ids);
     },
     async searchText(term) {
       const {notes} = await request({action:'notes.search',query:term});
       return notes;
+    },
+    async planSeries(brief) {
+      return request({...brief,action:'series.plan',userAction:true},{timeoutMs:180000});
+    },
+    async coverIdeas(note, direction, english) {
+      const body = note.body.trim();
+      return request({ action:'cover.ideas', userAction:true, platform:note.platform || 'xiaohongshu',
+        title:note.title || '', direction, english,
+        body:body.length<=12000 ? body : body.slice(0,6000)+'\n…\n'+body.slice(Math.floor(body.length/2)-1400,Math.floor(body.length/2)+1400)+'\n…\n'+body.slice(-3000),
+      }, {timeoutMs:180000});
     },
     async compareDraft(platform, instruction, route) {
       return request({ action: 'prose.sample', userAction: true, platform, instruction, model: route }, { timeoutMs: 430000 });
@@ -1402,7 +1435,9 @@ export function createStudioModel(call, delay = 650) {
     async importWorkspaceData(backup) {
       const result = { notes: 0, accounts: 0, books: 0, reused: 0, failures: [] };
       if (!backup || stopped) return result;
+      if (backup.extras) await validateExtras(backup, request);
       const ids = new Map();
+      const noteIds = new Map();
       const available = new Map(state.accounts.map(a=>[a.id,a]));
       for (const { ref, ...acct } of backup.accounts || []) {
         try {
@@ -1426,10 +1461,11 @@ export function createStudioModel(call, delay = 650) {
           localStorage.setItem(key, JSON.stringify([...merged.values()]));
         } catch { result.failures.push('Shelf · ' + (shelf.ref || 'default')); }
       }
-      for (const { accountRef, ...item } of backup.notes || []) {
+      for (const [position, { accountRef, ...item }] of (backup.notes || []).entries()) {
         if (accountRef && !ids.has(accountRef)) { result.failures.push(item.title || accountRef); continue; }
         const created = await this.importNoteDraft({ ...item, accountId: ids.get(accountRef) }, { select: false }).catch(() => null);
         if (!created) { result.failures.push(item.title || '—'); continue; }
+        noteIds.set(position, created.id);
         result.notes++;
         let next = created;
         for (const {page,slot,image} of item.images || []) {
@@ -1461,6 +1497,7 @@ export function createStudioModel(call, delay = 650) {
           }
         } catch { result.failures.push(book.brief?.title || 'Novel'); }
       }
+      if (backup.extras) await restoreExtras(backup.extras, ids, noteIds, result, request);
       return result;
     },
     async deleteRuns(ids = []) {
@@ -2170,6 +2207,36 @@ export function libraryStats(notes = []) {
   for (const note of notes) if (Object.hasOwn(stats, note.status)) stats[note.status]++;
   return stats;
 }
+export function taskQueueView(items, { query = '', order = 'priority', filter = 'all', fields, details = {} } = {}) {
+  const terms = query.trim().toLowerCase().split(/\s+/).filter(Boolean);
+  const matches = terms.length ? items.filter(run => {
+    const text = [run.id, run.stage, ...(fields?.(run) || [run.title])].filter(Boolean).join(' ').toLowerCase();
+    return terms.every(term => text.includes(term));
+  }) : items;
+  const attention = run => ['failed', 'interrupted', 'unknown'].includes(run.status);
+  const pending = run => !ACTIVE_RUNS.has(run.status) && run.status !== 'awaiting-confirm'
+    && protectRunOutput(details[run.id] || run);
+  const stats = taskStats(matches);
+  const counts = {
+    all: stats.total, active: stats.active, confirm: stats.awaitingConfirm,
+    unadopted: matches.filter(pending).length, attention: stats.attention,
+    completed: stats.completed, cancelled: matches.filter(run => run.status === 'cancelled').length,
+  };
+  const rows = matches.filter(run => {
+    if (filter === 'active') return ACTIVE_RUNS.has(run.status);
+    if (filter === 'confirm') return run.status === 'awaiting-confirm';
+    if (filter === 'unadopted') return pending(run);
+    if (filter === 'attention') return attention(run);
+    return filter === 'all' || run.status === filter;
+  });
+  const rank = run => ACTIVE_RUNS.has(run.status) ? 0 : run.status === 'awaiting-confirm' ? 1 : 2;
+  const time = run => Date.parse(run.createdAt) || 0;
+  rows.sort((a,b) => (order === 'priority' && rank(a) - rank(b)) ||
+    (order === 'oldest' ? time(a) - time(b) : time(b) - time(a)));
+  const cleanable = rows.filter(run => !run._liveProse && !run._liveNovel && canCleanRun(details[run.id] || run));
+  return { rows, counts, cleanable, failed: cleanable.filter(attention), pending };
+}
+
 export function taskStats(runs = []) {
   const stats = { total: runs.length, active: 0, awaitingConfirm: 0, completed: 0, attention: 0 };
   for (const run of runs) {
@@ -2191,6 +2258,17 @@ export function formatCopyText(note) {
   if (note.topics?.length) parts.push(note.topics.map(tag => '#' + String(tag).replace(/^#+/u, '')).join(' '));
   return parts.join('\n\n');
 }
+export function coverIdeaDraft(note, choice, ideas) {
+  const {platform,accountId,body,topics,idea,author,digest,design} = note;
+  const pages = (note.pages || []).map(({id, heading, copy, template, imagePrompt}) =>
+    ({id, heading, copy, template, ...(imagePrompt ? {imagePrompt} : {})}));
+  if (!pages.length) pages.push(createBlankPage());
+  pages[0] = {id:pages[0].id,template:'cover',heading:choice.heading.trim(),copy:choice.copy.trim(),imagePrompt:choice.visual.trim()};
+  const title = choice.title.trim();
+  const titles = [...new Set([note.title,...ideas.map(x=>x.title.trim())].filter(x=>x && x!==title))];
+  return {platform,accountId,body,topics,idea,author,digest,design,status:'writing',title,titles,pages};
+}
+
 export function createBlankPage(pages = []) {
   const existing = new Set(pages.map(page => page.id));
   let index = pages.length + 1;
@@ -3876,6 +3954,10 @@ export function parseWorkspaceBackup(rawJson) {
   clean.novels = Array.isArray(parsed.novels) ? parsed.novels.map(n=>({book:n?.book, rows:n?.rows})) : (parsed.novels ?? []);
   if (!Array.isArray(clean.novels) || clean.novels.some(n => !Array.isArray(n?.book?.chapters)
     || !Array.isArray(n.rows) || n.book.chapters.length !== n.rows.length)) return {ok:false,error:'invalid-novel'};
+  if (parsed.extras !== undefined) {
+    if (parsed.extras?.version !== 1) return {ok:false,error:'invalid-extras'};
+    clean.extras = parsed.extras;
+  }
   if (Array.isArray(parsed.shelves)) clean.shelves = parsed.shelves.filter(x => typeof x?.ref === 'string')
     .map(x => ({ref:x.ref, items:shelfItems(x.items)}));
   return { ok: true, backup: clean };

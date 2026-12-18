@@ -21,6 +21,13 @@ import { renderNovelCoverPng } from '../src/novel-cover-render.js';
 
 const ROOT = fileURLToPath(new URL('../', import.meta.url));
 const PORT = Number(process.env.PORT || 47831);
+import { planBook, interviewBook } from '../src/book-plan.js';
+import { assistBook } from '../src/book-assist.js';
+import { createBooks } from '../src/books.js';
+const shelf = new Map();
+const booksPreview = createBooks(async () => ({table: () => ({
+  get: id => shelf.get(id), entries: () => shelf.entries(), put: (id,value) => shelf.set(id,value), delete: id => shelf.delete(id),
+})}));
 const previewNovelTables = new Map(Object.keys(novelDomainSpec.tables).map(name => [name, new Map()]));
 const novelPreview = new NovelWorkspace(async () => ({
   table(name) {
@@ -279,6 +286,7 @@ const HTML = `<!doctype html>
     const localeListeners = new Set();
     const dicts = {};
 
+    const savedCovers = new Map();
     const sampleNotes = [
       {
         id: '11111111-1111-4111-8111-111111111111',
@@ -678,7 +686,7 @@ const HTML = `<!doctype html>
       connection: {
         rpc: {
           async call(_ch, _ep, payload, signal) {
-            if (payload.action.startsWith('novel.')) {
+            if (payload.action.startsWith('novel.') || payload.action.startsWith('books.')) {
               const response = await fetch('/api/novel', {
                 method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(payload), signal,
               });
@@ -686,7 +694,7 @@ const HTML = `<!doctype html>
             }
             switch (payload.action) {
               case 'state': return { ok: true, value: { notes: sampleNotes.map(summarize), accounts: sampleAccounts, runs: sampleRuns, settings } };
-              case 'notes.search': return {ok:true,value:{notes:sampleNotes.filter(n=>[n.title,n.body,n.idea,...(n.topics||[])].some(v=>v?.toLowerCase().includes(payload.query))).map(summarize)}};
+              case 'notes.search': {const hits=sampleNotes.filter(n=>[n.title,n.body,n.idea,...(n.topics||[])].some(v=>v?.toLowerCase().includes(payload.query)));return {ok:true,value:payload.idsOnly?{ids:hits.map(n=>n.id)}:{notes:hits.map(summarize)}};}
               case 'read': return { ok: true, value: { note: structuredClone(sampleNotes.find(n => n.id === payload.id)) } };
               case 'run.read': return { ok: true, value: { run: structuredClone(sampleRuns.find(r => r.id === payload.id)) } };
               case 'writing.guide': return { ok: true, value: { guide: { version: '1.1.0', limits: { maxModelCalls: 7 }, recipes: ['tutorial','explainer','comparison','checklist','experience'].map(id => ({ id })), wechatCraftStandard: ${WECHAT_CRAFT_JSON} } } };
@@ -864,15 +872,21 @@ const HTML = `<!doctype html>
                   payload.patch.metricsHistory = [...(sampleNotes[i].metricsHistory || []),sampleNotes[i].metrics].slice(-90);
                 }
                 sampleNotes[i] = { ...sampleNotes[i], ...payload.patch, revision: sampleNotes[i].revision + 1, updatedAt: new Date().toISOString() }; return { ok: true, value: { note: structuredClone(sampleNotes[i]) } }; }
+              case 'asset.coverRead': return {ok:true,value:savedCovers.get(payload.assetId)||{style:null}};
+              case 'asset.cover':
               case 'asset.restore':
               case 'asset.upload': {
                 const i = sampleNotes.findIndex(n => n.id === payload.noteId);
                 if (i < 0) return { ok: false, error: { code: 'not-found', message: 'Not found' } };
                 const res = await fetch('/api/upload', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ data: payload.data }) });
                 const up = await res.json();
+                if (payload.action==='asset.cover') savedCovers.set(up.id,{style:payload.style,
+                  background:payload.reuseBackground?savedCovers.get(sampleNotes[i].pages[0].assetId)?.background:payload.background});
                 sampleNotes[i] = {
                   ...sampleNotes[i],
-                  pages: sampleNotes[i].pages.map(p => p.id === payload.pageId ? (payload.action==='asset.restore' ? {...p,[payload.slot]:up.id} : { ...p, mediaAssetId: up.id, assetId: undefined }) : p),
+                  pages: payload.action==='asset.cover' ? [
+                    {...(sampleNotes[i].pages[0]||{id:'cover'}), template:'cover',heading:payload.heading,copy:payload.copy,assetId:up.id,rawAssetId:up.id},
+                    ...sampleNotes[i].pages.slice(1)] : sampleNotes[i].pages.map(p => p.id === payload.pageId ? (payload.action==='asset.restore' ? {...p,[payload.slot]:up.id} : { ...p, mediaAssetId: up.id, assetId: undefined }) : p),
                   revision: sampleNotes[i].revision + 1,
                   updatedAt: new Date().toISOString(),
                 };
@@ -981,6 +995,13 @@ const HTML = `<!doctype html>
                 sampleNotes[idx] = { ...sampleNotes[idx], ...(payload.title ? { title: payload.title } : {}), body: payload.body || sampleNotes[idx].body, revision: sampleNotes[idx].revision + 1, updatedAt: new Date().toISOString() };
                 return { ok: true, value: { note: structuredClone(sampleNotes[idx]) } };
               }
+              case 'account.extractVoiceDna': return {ok:true,value:{mode:'ai',voiceDna:{promptRule:'从读者熟悉的日常场景切入，再给出一个可操作的建议。'}}};
+              case 'series.plan': return {ok:true,value:{name:'一周效率实验',audience:'希望减少重复工作的职场人',direction:'从识别重复劳动到建立自动化流程',items:payload.channels.map((channel,i)=>({title:'第 '+(i+1)+' 篇 · '+['找出重复劳动','记录时间开销','设计提示词','搭建资料库','校对结果','验证节省时间','复盘关键步骤','制定长期计划'][i],outline:'记录一个真实场景，拆解具体步骤，给出可复用清单。',cover:'桌面俯拍，留白放短标题'}))}};
+              case 'cover.ideas': return {ok:true,value:{ideas:[
+                {angle:'实用方法',title:'把收藏变成可用的知识',heading:'收藏之后',copy:'从一篇文章开始整理',visual:'俯拍浅色书桌，手写卡片与铅笔在右侧，左侧留白。'},
+                {angle:'读者提问',title:'为什么收藏越多，写作越难？',heading:'收藏有用吗？',copy:'重新审视你的知识库',visual:'深色背景，一摞纸张与单张亮色卡片形成对比，上方留白。'},
+                {angle:'具体场景',title:'从一张笔记卡开始写作',heading:'一张卡片',copy:'让资料回到写作现场',visual:'午后自然光照在书桌上，中央一张卡片，暖灰色调。'}
+              ]}};
               case 'prose.sample': return {ok:true,value:{
                 title:'预览示例 · '+payload.instruction.slice(0,35),
                 body:'本地模拟结果，未调用真实模型。\\n\\n'+(payload.model.model === 'deepseek-chat' ? '从一次具体的实践写起，记录过程和意外。' : '先提出一个问题，再对照两种方法各自的取舍。')
@@ -1147,7 +1168,24 @@ const server = http.createServer(async (req, res) => {
     res.writeHead(200, { 'content-type': 'application/json; charset=utf-8' });
     try {
       const input = await readPreviewJson(req);
-      const value = await novelPreview.operate(input, {
+      const {userAction, ...previewInput} = input;
+      const value = input.action === 'books.interview' ? await interviewBook(previewInput,async()=>({raw:input.skip?'你最想把这本书送给谁？':input.interview.length?'你提到的「'+input.interview.at(-1).answer.slice(0,20)+'」让你对父亲有了什么新的理解？':'如果只能写一顿晚饭，你最想留住哪一个瞬间？'})) : input.action === 'books.plan' ? await planBook(previewInput,async()=>({raw:JSON.stringify({
+        title:input.feedback?'同桌的日子':'饭桌上的三年',audience:'写给开始照护父母，却不知道如何谈论衰老的成年子女。',premise:'以一顿顿晚饭为线索，写父女如何从互不理解走向平等相处。',
+        approach:'第一人称纪实散文。用动作和对话代替说理，让两个人都保有自己的声音。',structure:'从回家时的生疏，到日常里的分歧，最后用一次角色互换回应开篇。',
+        firstStep:'回忆第一顿晚饭，列出桌上三样东西，写下第一句对话。',questions:['哪一顿饭最让你意外？','你希望故事停在哪个时间点？'],
+        chapters:[...input.original,'重逢的饭桌','厨房里的分歧','换我盛一碗汤'].map((title,i)=>({title,source:i<input.original.length?i+1:0,guide:{part:i<2?'回到家中':'重新认识',goal:'用一件小事展示关系的变化。',notes:'从摆碗筷写起，记录两次欲言又止，核对当年的日记。',bridge:'用未说完的那句话，引出第二天的选择。'}}))})})) : input.action === 'books.assist' ? await assistBook(previewInput, async () => ({
+        selection: { model: '本地模拟' },
+        raw: ({
+          chapter:'天刚亮，我就听见厨房里的响声。父亲把碗筷摆到桌上，特意给我留了靠窗的位置。\n\n我坐下来，想起了那一天。',
+          outline: '出发之前\n沿河而行\n远方的来信',
+          continue: '沿着河岸走了很久，我才意识到，这条路和记忆里的一样长。',
+          polish: '天刚亮，我便离开了小城。',
+          expand: '清晨，我从小城出发。街巷里还留着昨夜的雨水，屋檐下传来细碎的滴答声。',
+          check:'模拟检查完成，请对照所选章节核实细节。',
+          review: '建议补充出发的动机，让读者理解这趟旅程的意义。',
+          ask: '可以从一次具体的告别写起，再引出全书的问题。',
+        })[input.task],
+      })) : input.action.startsWith("books.") ? await booksPreview.run(input) : await novelPreview.operate(input, {
         media: previewMedia,
         generate: async ({ tag }) => {
           if (tag === 'novel-chat') {

@@ -12,7 +12,26 @@ export function shelfItems(raw) {
         item.text.length <= 60000 &&
         item.title.length <= 200,
     )
-    .map(({ title, text, prompt }) => ({ title, text, prompt: prompt === true }));
+    .map(({ title, text, prompt, category }) => ({
+      title, text, prompt: prompt === true,
+      ...(typeof category === 'string' && category.trim() ? { category: category.trim().slice(0, 40) } : {}),
+    }));
+}
+
+export function duplicateClipping(items, text, editing) {
+  const normalize = value => value.normalize('NFKC').trim().replace(/\s+/gu, ' ').toLowerCase();
+  const target = normalize(text);
+  return target && items.find(item => item !== editing && normalize(item.text) === target);
+}
+
+export function shelfView(items, { query = '', category = '', type = '', brief = '' } = {}) {
+  const visible = items.filter(item => (!category || item.category === category)
+    && (!type || item.prompt === (type === 'prompt')));
+  if (query.trim()) return findClippings(visible, query);
+  const matches = brief.trim() ? findClippings(visible, brief.slice(0, 240)).filter(row => row.score).slice(0, 3) : [];
+  const promoted = new Map(matches.map(row => [row.item, { ...row, recommended: true }]));
+  return [...promoted.values(), ...visible.filter(item => !promoted.has(item))
+    .map(item => ({ item, start: 0, excerpt: item.text.slice(0, 1200) }))];
 }
 
 export function findClippings(items, query) {
@@ -31,6 +50,7 @@ export function findClippings(items, query) {
       let score = 0,
         first = Infinity;
       for (const term of terms) {
+        if (item.category?.toLowerCase().includes(term)) score += 2;
         if (title.includes(term)) score += 3;
         const offset = text.indexOf(term);
         if (offset >= 0) {
@@ -45,33 +65,50 @@ export function findClippings(items, query) {
     .sort((a, b) => b.score - a.score);
 }
 
-export function proseSignals(body) {
-  const issues = [],
-    seen = new Set();
-  const sentences = body.match(/[^。！？!?\n]+[。！？!?]?/gu) || [];
-  for (const raw of sentences) {
-    const text = raw.trim();
+export function proseSignals(body = '') {
+  const issues = [], seen = new Map();
+  let count = 0, length = 0, previous, opening = '', streak = 0, pair;
+  const rules = [
+    ['filler', /在这个.{0,16}时代|随着.{1,15}不断发展|众所周知|毋庸置疑|综上所述|总而言之|值得一提的是|值得注意的是|不难发现|让我们一起|在当今社会|In today.s fast-paced|In conclusion/i],
+    ['abstract', /颠覆认知|重新定义|降维打击|底层逻辑|赋能|全方位提升|深度赋能|game.changer|revolutioni[sz]e/i],
+    ['claim', /百分之百|一定能|绝对不会|所有人都|100%|guaranteed/i],
+  ];
+  // Keep original offsets even when comparing normalized copies.
+  for (const match of body.matchAll(/(?:[^。！？!?\n.]|\.(?!\s|$))+[。！？!?.]*/gu)) {
+    const text = match[0].trim();
     if (!text) continue;
-    let reason = '';
-    if (seen.has(text) && text.length >= 10) reason = 'repeat';
-    else if (
-      /在这个.{0,16}时代|随着.{1,15}不断发展|众所周知|毋庸置疑|综上所述|总而言之|值得一提的是|让我们一起|In today.s fast-paced|In conclusion/i.test(
-        text,
-      )
-    )
-      reason = 'filler';
-    else if (/颠覆认知|重新定义|降维打击|底层逻辑|赋能|game.changer|revolutioni[sz]e/i.test(text))
-      reason = 'abstract';
-    else if (/百分之百|一定能|绝对不会|所有人都|100%|guaranteed/i.test(text)) reason = 'claim';
-    else if (text.length > 85 && /[，,].*[，,].*[，,]/.test(text)) reason = 'long';
-    if (reason) issues.push({ text, reason });
-    seen.add(text);
+    const start = match.index + match[0].indexOf(text);
+    const sentence = { text, start, end:start+text.length, number:++count };
+    const flag = (reason, evidence = '', related = null) => issues.push({ ...sentence, reason, evidence, related });
+    length += text.length;
+    const key = text.normalize('NFKC').replace(/[\s，,。.!?;；、：:]+/gu,'').toLowerCase();
+    if (key.length >= 8 && seen.has(key)) flag('repeat','',seen.get(key));
+    else {
+      if (key.length >= 8) seen.set(key,sentence);
+      for (const [reason, pattern] of rules) {
+        const hit = pattern.exec(text);
+        if (hit) flag(reason,hit[0]);
+      }
+      if (text.length > 85 && (text.match(/[，,]/g)?.length || 0) >= 3) flag('long');
+    }
+    const prefix = key.length >= 9 ? key.slice(0,5) : '';
+    streak = prefix && prefix === opening ? streak+1 : 1;
+    opening = prefix;
+    if (streak === 3) flag('opening', text.slice(0,5), previous);
+    if (!previous && /^(因此|所以|由此可见|综上所述|因此可见|therefore\b|consequently\b)/i.test(text))
+      flag('premise');
+    if (previous && /^(但是|然而|不过|可是|因此|所以|however\b|therefore\b)/i.test(text)
+      && /(但是|然而|不过|可是|因此|所以|however|therefore)[，,：:。.!?！？]*$/i.test(previous.text))
+      flag('transition','',previous);
+    if (/^一方面/.test(text) && !text.includes('另一方面')) {
+      if (pair) issues.push({...pair, reason:'pair', evidence:'一方面'});
+      pair = sentence;
+    }
+    if (text.includes('另一方面')) pair = null;
+    previous = sentence;
   }
-  return {
-    issues,
-    count: sentences.length,
-    average: Math.round(sentences.reduce((s, v) => s + v.trim().length, 0) / (sentences.length || 1)),
-  };
+  if (pair) issues.push({...pair, reason:'pair', evidence:'一方面'});
+  return { issues, count, average:Math.round(length/(count||1)) };
 }
 
 export function publicationTotals(notes) {

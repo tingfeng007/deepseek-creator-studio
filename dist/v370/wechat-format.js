@@ -2296,10 +2296,15 @@ export function buildWeChatOpsKit(note, account = null) {
 export function buildWeChatFromXiaohongshuBrief(note) {
   const title = String(note?.title || '未命名主题').trim();
   const body = String(note?.body || '').trim();
-  const pagePoints = (note?.pages || []).slice(1).map((p, i) => `## 0${i + 1} ${p.heading || '核心要点'}\n\n${p.copy || ''}`).join('\n\n');
-  const starterBody = body
-    ? `> 本文基于小红书精华笔记深化整理。\n\n${body}\n\n${pagePoints}`.trim()
-    : pagePoints;
+  const included = new Set([body]);
+  const pagePoints = [];
+  for (const page of (note?.pages || []).slice(1)) {
+    const copy = page.copy?.trim();
+    if (!copy || body.includes(copy) || included.has(copy)) continue;
+    included.add(copy);
+    pagePoints.push([page.heading && '## ' + page.heading, copy].filter(Boolean).join('\n\n'));
+  }
+  const starterBody = [body, ...pagePoints].filter(Boolean).join('\n\n');
   const aiBrief = [
     `请基于我的小红书笔记《${title}》，将其深度重构并扩写为一篇 2000 字左右的微信公众号深度图文：`,
     note?.idea ? `核心思路：${note.idea}` : '',
@@ -2725,55 +2730,76 @@ export function buildAiDeepBreakdownPrompt(refs = []) {
   ].join('\n');
 }
 
+// Convert plain Markdown tables to labelled rows before splitting into posts.
+function adaptationTables(body) {
+  const lines = body.split('\n'), result = [];
+  const cells = line => line.trim().slice(1,-1).split('|').map(s=>s.trim());
+  const tableLine = line => line && /^\s*\|.*\|\s*$/.test(line) && !line.includes('\\|');
+  for (let i=0;i<lines.length;i++) {
+    if (tableLine(lines[i]) && tableLine(lines[i+1]) && tableLine(lines[i+2])) {
+      const labels=cells(lines[i]), divider=cells(lines[i+1]);
+      if (labels.length===divider.length && divider.every(s=>/^:?-{2,}:?$/.test(s))) {
+        let stop=i+2;
+        while(tableLine(lines[stop]) && cells(lines[stop]).length===labels.length) stop++;
+        if(stop>i+2){
+          for(let j=i+2;j<stop;j++)
+            result.push('• '+cells(lines[j]).map((s,k)=>labels[k]+'：'+s).join('；'));
+          i=stop-1;
+          continue;
+        }
+      }
+    }
+    result.push(lines[i]);
+  }
+  return result.join('\n');
+}
+
 export function splitWeChatToXiaohongshuSeries(note, { count = 3 } = {}) {
   const title = String(note?.title || '深度长文拆解').trim();
-  const chapters = extractWeChatChapters(note?.body || '');
-  const safeCount = Math.max(2, Math.min(4, Number(count) || 3));
-  const cleanLine = s => String(s || '').replace(/^#{1,6}\s+/, '').replace(/^>\s*/, '').replace(/(?:==|\*\*|\*|`)/g, '').trim();
-  const baseTopics = Array.isArray(note?.topics) && note.topics.length ? note.topics.slice(0, 4) : ['深度干货', '方法论拆解'];
+  const requested = Math.min(6, Math.max(1, Math.floor(Number(count) || 3)));
+  const source = adaptationTables(String(note?.body || '').replace(/\r\n?/g, '\n').trim());
+  const chapters = extractWeChatChapters(source);
+  const cleanLine = s => stripWeChatMarkup(s).replace(/^#{1,6}[ \t]+/gm,'').replace(/^>[ \t]?/gm,'')
+    .replace(/\*\*([^*\n]+)\*\*/g,'$1').trim();
+  const baseTopics = Array.isArray(note?.topics) ? note.topics.slice(0, 10) : [];
   const stylePreset = {
     template: 'black-gold-editorial-v1',
     style: note?.design?.style || '曜石黑金（obsidian-gold）：炭黑微纹理、暖白宋体、橙金数字、琥珀玻璃与精细金属边光。',
     palette: Array.isArray(note?.design?.palette) && note.design.palette.length >= 3 ? [...note.design.palette] : ['#101112', '#F4EEDF', '#FFA348'],
     aspectRatio: '3:4',
-    ...(note?.design?.brandMark ? { brandMark: note.design.brandMark } : {}),
+
   };
 
-  let groups = [];
-  if (chapters.length >= safeCount) {
-    const per = Math.ceil(chapters.length / safeCount);
-    for (let i = 0; i < safeCount; i++) {
-      const slice = chapters.slice(i * per, (i + 1) * per);
-      if (slice.length) groups.push(slice);
-    }
-  } else if (chapters.length >= 2) {
-    groups = chapters.map(ch => [ch]);
-  } else {
-    const paras = String(note?.body || '').split(/\n{2,}/).map(cleanLine).filter(Boolean);
-    const per = Math.max(1, Math.ceil(paras.length / safeCount));
-    for (let i = 0; i < safeCount; i++) {
-      const slice = paras.slice(i * per, (i + 1) * per);
-      if (slice.length) groups.push([{ shortTitle: `${title.slice(0, 12)}（第 ${i + 1} 篇）`, text: slice.join('\n\n') }]);
-    }
+  // Keep the introduction and every paragraph. Split on section boundaries first.
+  let parts = chapters.length >= requested && chapters.length
+    ? chapters.map((ch,i) => source.slice(i ? ch.start : 0, ch.end))
+    : source.split(/\n+/);
+  parts = parts.map(cleanLine).filter(Boolean);
+  if (parts.length < requested)
+    parts = parts.flatMap(part => part.split(/(?<=[。！？!?])|(?<=\.)\s+/u)).map(s=>s.trim()).filter(Boolean);
+  const total = Math.min(parts.length, requested);
+  const groups = [];
+  let offset = 0;
+  for (let i = 0; i < total; i++) {
+    const size = Math.ceil((parts.length - offset) / (total - i));
+    groups.push(parts.slice(offset, offset + size));
+    offset += size;
   }
-
   return groups.map((group, idx) => {
-    const leadTitle = group[0]?.shortTitle || `${title.slice(0, 14)} · 拆解 ${idx + 1}`;
-    const noteTitle = `${leadTitle.slice(0, 16)}（${idx + 1}/${groups.length}）`.slice(0, 20);
-    const rawText = group.map(g => g.text).join('\n\n');
-    const paras = rawText.split(/\n{2,}/).map(cleanLine).filter(p => p.length >= 8);
-    const xhsBody = [
-      `整理自深度长文《${title}》第 ${idx + 1}/${groups.length} 篇核心拆解👇`,
-      '',
-      ...paras.slice(0, 4).map(p => p.slice(0, 160)),
-      '',
-      '完整版深度框架与边界分析在系列长文里，需要对照执行的可以先收藏。',
-    ].join('\n').slice(0, 880);
+    const suffix = total > 1 ? '（' + (idx+1) + '/' + total + '）' : '';
+    const leadTitle = chapters.length >= requested && total > 1
+      ? chapters[groups.slice(0, idx).reduce((n,g) => n+g.length,0)]?.shortTitle || title : title;
+    const limit = 20 - suffix.length;
+    const short = Array.from(leadTitle).slice(0,limit).join('');
+    const clause = short.match(/^(.{6,}[？?!！])|^(.{6,})[，,：:]/u);
+    const noteTitle = (Array.from(leadTitle).length>limit && clause ? clause[1] || clause[2] : short) + suffix;
+    const xhsBody = group.join('\n\n');
+    const paras = xhsBody.split(/\n+/).filter(Boolean);
     const pages = [
       { id: 'cover', heading: leadTitle.slice(0, 22), copy: (paras[0] || note?.digest || title).slice(0, 56), template: 'cover' },
       ...paras.slice(0, 3).map((p, pIdx) => ({
         id: `p${pIdx + 2}`,
-        heading: group[pIdx]?.shortTitle?.slice(0, 20) || `核心要点 0${pIdx + 1}`,
+        heading: `核心要点 0${pIdx + 1}`,
         copy: p.slice(0, 120),
         template: pIdx === 0 ? 'steps' : pIdx === 1 ? 'cards' : 'comparison',
       })),
@@ -2783,7 +2809,7 @@ export function splitWeChatToXiaohongshuSeries(note, { count = 3 } = {}) {
       title: noteTitle,
       idea: `由公众号长文《${title}》自动拆解的小红书系列第 ${idx + 1}/${groups.length} 篇`,
       body: xhsBody,
-      topics: [...new Set([...baseTopics, `系列拆解`])].slice(0, 6),
+      topics: [...new Set(baseTopics)],
       status: 'writing',
       design: stylePreset,
       pages,

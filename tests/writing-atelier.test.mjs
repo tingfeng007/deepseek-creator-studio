@@ -217,6 +217,8 @@ test('quick find matches body beyond the summary without modifying the selected 
   const { host, model } = studio(t);
   const post = await model.importNoteDraft({ title: '潮汐', platform: 'wechat', body: '海'.repeat(500) + '白帆' });
   const [match] = await model.searchText('白帆');
+  assert.deepEqual(await model.searchLibrary('白帆'), new Set([post.id]));
+  assert.equal((await model.searchLibrary('未出现的字眼')).size, 0);
   assert.equal(match.id, post.id);
   assert.match(match.excerpt, /白帆/);
   assert.equal(model.getSnapshot().selectedId, post.id);
